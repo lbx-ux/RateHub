@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lbx.mapper.ShopMapper">
+
+    <resultMap id="ShopVOMap" type="com.lbx.model.vo.ShopVO">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="typeId" column="type_id"/>
+        <result property="images" column="images"/>
+        <result property="area" column="area"/>
+        <result property="address" column="address"/>
+        <result property="x" column="x"/>
+        <result property="y" column="y"/>
+        <result property="avgPrice" column="avg_price"/>
+        <result property="sold" column="sold"/>
+        <result property="comments" column="comments"/>
+        <result property="score" column="score"/>
+        <result property="openHours" column="open_hours"/>
+        <result property="hasVoucher" column="has_voucher"/>
+    </resultMap>
+
+    <select id="queryShopVOByIds" resultMap="ShopVOMap">
+        SELECT s.*,
+               CASE WHEN v.shop_id IS NOT NULL THEN 1 ELSE 0 END AS has_voucher
+        FROM tb_shop s
+        LEFT JOIN (SELECT DISTINCT shop_id FROM tb_voucher) v ON s.id = v.shop_id
+        WHERE s.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY FIELD(s.id,
+        <foreach collection="ids" item="id" separator=",">
+            #{id}
+        </foreach>
+        )
+    </select>
+
+    <select id="queryShopVOByIdsWithSort" resultMap="ShopVOMap">
+        SELECT s.*,
+               CASE WHEN v.shop_id IS NOT NULL THEN 1 ELSE 0 END AS has_voucher
+        FROM tb_shop s
+        LEFT JOIN (SELECT DISTINCT shop_id FROM tb_voucher) v ON s.id = v.shop_id
+        WHERE s.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        <choose>
+            <when test="sortBy == 'score'">ORDER BY s.score DESC</when>
+            <when test="sortBy == 'sold'">ORDER BY s.sold DESC</when>
+            <when test="sortBy == 'comments'">ORDER BY s.comments DESC</when>
+            <otherwise>ORDER BY s.id ASC</otherwise>
+        </choose>
+    </select>
+
+</mapper>

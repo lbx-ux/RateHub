@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lbx.mapper.VoucherOrderMapper">
+
+    <select id="my" resultType="com.lbx.model.vo.VoucherOrderVO" parameterType="java.lang.Long">
+        select vo.id, vo.voucher_id, v.shop_id, v.title, v.pay_value, v.actual_value, v.type, vo.status, vo.create_time
+        from tb_voucher_order vo
+        left join tb_voucher v
+        on vo.voucher_id=v.id
+        where vo.user_id=#{userId}
+        order by vo.create_time desc;
+    </select>
+</mapper>

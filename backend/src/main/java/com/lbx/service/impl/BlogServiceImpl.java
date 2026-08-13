@@ -1,0 +1,150 @@
+package com.lbx.service.impl;
+
+import cn.hutool.core.bean.BeanUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.OrderItem;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.lbx.common.exception.BusinessException;
+import com.lbx.mapper.UserMapper;
+import com.lbx.model.entity.Blog;
+import com.lbx.mapper.BlogMapper;
+import com.lbx.model.entity.User;
+import com.lbx.model.qo.BlogQO;
+import com.lbx.model.vo.BlogOfMe;
+import com.lbx.model.vo.BlogVO;
+import com.lbx.model.vo.UserVO;
+import com.lbx.service.BlogService;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.lbx.utils.UserHolder;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Service;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+import static com.lbx.common.constant.RedisConstants.BLOG_LIKE_KEY;
+import static com.lbx.common.constant.SystemConstants.DEFAULT_PAGE_SIZE;
+
+@Service
+@RequiredArgsConstructor
+public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements BlogService {
+    private final StringRedisTemplate stringRedisTemplate;
+    private final UserMapper userMapper;
+
+    @Override
+    public List<Blog> hot(Integer current) {
+        Page<Blog> page = new Page<>(current, DEFAULT_PAGE_SIZE);
+        page.addOrder(OrderItem.desc("liked"));
+        Page<Blog> resultPage= this.page(page,null);
+
+        return resultPage.getRecords();
+    }
+
+    @Override
+    public void like(Integer id) {
+        String key=BLOG_LIKE_KEY+id;
+        Long userId = UserHolder.getUser().getId();
+        Double score = stringRedisTemplate.opsForZSet().score(key, userId.toString());
+        if(score==null){
+            boolean update = this.lambdaUpdate()
+                    .setSql("liked=liked+1")
+                    .eq(Blog::getId, id)
+                    .update();
+            if(update){
+                stringRedisTemplate.opsForZSet().add(key,userId.toString(),System.currentTimeMillis());
+            }
+        }else{
+            boolean update = this.lambdaUpdate()
+                    .setSql("liked=liked-1")
+                    .eq(Blog::getId, id)
+                    .update();
+            if(update){
+                stringRedisTemplate.opsForZSet().remove(key,userId.toString());
+            }
+        }
+    }
+
+    @Override
+    public List<UserVO> likes(Integer id) {
+        String key=BLOG_LIKE_KEY+id;
+        Set<String> range = stringRedisTemplate.opsForZSet().range(key, 0, 4);
+        if(range==null || range.isEmpty()){
+            return Collections.emptyList();
+        }
+
+        List<Long> ids = range.stream().map(Long::valueOf).collect(Collectors.toList());
+        List<User> users = userMapper.selectBatchIds(ids);
+        Map<Long, User> userMap = users.stream()
+                .collect(Collectors.toMap(User::getId, user -> user));
+        List<UserVO> list = ids.stream()
+                .map(userMap::get)
+                .filter(Objects::nonNull)
+                .map(user -> BeanUtil.copyProperties(user, UserVO.class))
+                .collect(Collectors.toList());
+        return list;
+    }
+
+    @Override
+    public BlogVO blog(Integer id) {
+        Blog blog = this.getById(id);
+        if(blog==null){
+            throw new BusinessException("当前博客不存在");
+        }
+        User user = userMapper.selectById(blog.getUserId());
+        Double score = stringRedisTemplate.opsForZSet().score(BLOG_LIKE_KEY + id, UserHolder.getUser().getId().toString());
+        boolean isLike= score != null;
+        BlogVO blogVO = BeanUtil.copyProperties(blog, BlogVO.class);
+        blogVO.setName(user.getNickName());
+        blogVO.setIsLike(isLike);
+        return blogVO;
+    }
+
+    @Override
+    public void postBlog(BlogQO blogQO) {
+        Long userId = UserHolder.getUser().getId();
+        Blog blog = BeanUtil.copyProperties(blogQO, Blog.class);
+        blog.setUserId(userId);
+        blog.setLiked(0);
+        blog.setComments(0);
+        this.save(blog);
+    }
+
+    @Override
+    public List<BlogOfMe> me(Integer current) {
+        Page<Blog> page = new Page<>(current, DEFAULT_PAGE_SIZE);
+        Long userId = UserHolder.getUser().getId();
+        LambdaQueryWrapper<Blog> eq = new LambdaQueryWrapper<Blog>()
+                .eq(Blog::getUserId, userId);
+        Page<Blog> blogPage = this.page(page, eq);
+
+        return blogPage.getRecords().stream()
+                .map(blog -> BeanUtil.copyProperties(blog, BlogOfMe.class))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<BlogOfMe> user(Integer current, Long id) {
+        Page<Blog> page = new Page<>(current, DEFAULT_PAGE_SIZE);
+        LambdaQueryWrapper<Blog> eq = new LambdaQueryWrapper<Blog>()
+                .eq(Blog::getUserId, id);
+        Page<Blog> blogPage = this.page(page, eq);
+
+        return blogPage.getRecords().stream()
+                .map(blog -> BeanUtil.copyProperties(blog, BlogOfMe.class))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public Void delete(Integer id) {
+        Long userId = UserHolder.getUser().getId();
+        LambdaUpdateWrapper<Blog> eq = new LambdaUpdateWrapper<Blog>()
+                .eq(Blog::getUserId, userId)
+                .eq(Blog::getId, id);
+        this.remove(eq);
+        return null;
+    }
+
+
+}
