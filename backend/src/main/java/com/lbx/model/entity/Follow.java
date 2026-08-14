@@ -1,26 +1,22 @@
 package com.lbx.model.entity;
 
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.*;
+
 import java.time.LocalDateTime;
 import java.io.Serializable;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.experimental.Accessors;
 
 @Data
-@EqualsAndHashCode(callSuper = false)
-@Accessors(chain = true)
 @TableName("tb_follow")
 public class Follow implements Serializable {
-
-    private static final long serialVersionUID = 1L;
-
+    @TableId(type = IdType.AUTO)
     private Long id;
 
     private Long userId;
 
     private Long followUserId;
 
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 
 

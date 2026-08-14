@@ -60,7 +60,6 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements Sh
         return page.getRecords();
     }
 
-    //TODO 分页查询
     @Override
     public Result<?> queryShopByType(ShopQueryQO queryQO) {
         Double x = queryQO.getX();
