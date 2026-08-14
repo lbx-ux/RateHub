@@ -24,6 +24,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.concurrent.TimeUnit;
 
 import static com.lbx.common.constant.RedisConstants.*;
@@ -176,6 +179,18 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         UserDTO newuserDTO=UserDTO.builder().
                 id(userDTO.getId()).nickName(userUpdateQO.getNickName()).icon(userUpdateQO.getIcon()).build();
         stringRedisTemplate.opsForValue().set(LOGIN_TOKEN_KEY+token,JSONUtil.toJsonStr(newuserDTO));
+    }
+
+    @Override
+    public void sign() {
+        Long userId = UserHolder.getUser().getId();
+        LocalDateTime now = LocalDateTime.now();
+        String key = "sign:"+userId + now.format(DateTimeFormatter.ofPattern(":yyyyMM"));
+        int day = now.getDayOfMonth();
+        Boolean isSign = stringRedisTemplate.opsForValue().setBit(key, day - 1, true);
+        if(Boolean.TRUE.equals(isSign)){
+            throw new BusinessException("您今天已经签到过了");
+        }
     }
 
 }

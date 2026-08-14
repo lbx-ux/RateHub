@@ -85,4 +85,11 @@ public class UserController {
          userService.update(userUpdateQO);
          return Result.success();
     }
+
+    //用户签到
+    @PostMapping("/sign")
+    public Result<Void> sign(){
+        userService.sign();
+        return Result.success();
+    }
 }

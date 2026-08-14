@@ -17,4 +17,6 @@ public interface UserService extends IService<User> {
     void password(PasswordQO passwordQO);
 
     void update(UserUpdateQO userUpdateQO);
+
+    void sign();
 }
