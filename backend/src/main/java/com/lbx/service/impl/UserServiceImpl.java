@@ -22,11 +22,14 @@ import com.lbx.utils.UserHolder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.digest.DigestUtils;
+import org.springframework.data.redis.connection.BitFieldSubCommands;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static com.lbx.common.constant.RedisConstants.*;
@@ -191,6 +194,45 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if(Boolean.TRUE.equals(isSign)){
             throw new BusinessException("您今天已经签到过了");
         }
+    }
+
+    @Override
+    public Long total() {
+        Long userId = UserHolder.getUser().getId();
+        LocalDateTime now = LocalDateTime.now();
+        String key = "sign:"+userId + now.format(DateTimeFormatter.ofPattern(":yyyyMM"));
+        return stringRedisTemplate.execute((RedisCallback<Long>) connection ->
+            connection.stringCommands().bitCount(key.getBytes())
+        );
+    }
+
+    @Override
+    public Long signCount() {
+        Long userId = UserHolder.getUser().getId();
+        LocalDateTime now = LocalDateTime.now();
+        String key = "sign:"+userId + now.format(DateTimeFormatter.ofPattern(":yyyyMM"));
+        int day = now.getDayOfMonth();
+        List<Long> res = stringRedisTemplate.opsForValue().bitField(
+                key,
+                BitFieldSubCommands.create().get(BitFieldSubCommands.BitFieldType.unsigned(day)).valueAt(0)
+        );
+        if(res==null||res.isEmpty()){
+            return 0L;
+        }
+        Long num=res.get(0);
+        if(num==0){
+            return 0L;
+        }
+        int count=0;
+        while(true){
+            if((num&1)==0){
+                break;
+            }else{
+                count++;
+            }
+            num>>>=1;
+        }
+        return (long) count;
     }
 
 }

@@ -92,4 +92,14 @@ public class UserController {
         userService.sign();
         return Result.success();
     }
+
+    @GetMapping("/sign/total")
+    public Result<Long> total(){
+        return Result.success(userService.total());
+    }
+
+    @GetMapping("/sign/count")
+    public Result<Long> signCount(){
+        return Result.success(userService.signCount());
+    }
 }

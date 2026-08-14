@@ -19,4 +19,8 @@ public interface UserService extends IService<User> {
     void update(UserUpdateQO userUpdateQO);
 
     void sign();
+
+    Long total();
+
+    Long signCount();
 }

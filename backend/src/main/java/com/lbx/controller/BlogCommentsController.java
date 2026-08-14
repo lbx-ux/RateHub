@@ -1,7 +1,6 @@
 package com.lbx.controller;
 
 import com.lbx.common.result.Result;
-import com.lbx.model.entity.BlogComments;
 import com.lbx.model.qo.BlogCommentQO;
 import com.lbx.model.vo.BlogCommentVO;
 import com.lbx.service.BlogCommentsService;
