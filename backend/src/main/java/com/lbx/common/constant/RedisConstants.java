@@ -19,4 +19,8 @@ public class RedisConstants {
     public static final Long SECKILL_LOCK_TTL=10L;
 
     public static final String BLOG_LIKE_KEY="blog:liked:";
+
+    // UV 统计：仅写每日 key，查询时动态合并多天 key 得到周/月数据
+    // 完整 key 示例: uv:daily:20260814
+    public static final String UV_DAILY_KEY = "uv:daily:";
 }

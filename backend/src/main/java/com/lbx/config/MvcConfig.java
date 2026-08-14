@@ -30,7 +30,8 @@ public class MvcConfig implements WebMvcConfigurer {
                         "/upload/**",
                         "/blog/hot",
                         "/user/code",
-                        "/user/login"
+                        "/user/login",
+                        "/uv/**"         // UV 统计接口无需登录
                 ).order(1);
     }
 }
