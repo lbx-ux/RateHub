@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lbx.common.constant.SystemConstants;
 import com.lbx.common.exception.BusinessException;
-import com.lbx.common.result.Result;
 import com.lbx.model.entity.Shop;
 import com.lbx.mapper.ShopMapper;
 import com.lbx.model.qo.ShopQueryQO;
@@ -61,7 +60,7 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements Sh
     }
 
     @Override
-    public Result<?> queryShopByType(ShopQueryQO queryQO) {
+    public List<ShopVO> queryShopByType(ShopQueryQO queryQO) {
         Double x = queryQO.getX();
         Double y = queryQO.getY();
 
@@ -98,12 +97,12 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements Sh
         GeoResults<RedisGeoCommands.GeoLocation<String>> searchResults = stringRedisTemplate.opsForGeo()
                 .search(key, reference, shape, args);
         if(searchResults == null){
-            return Result.success(Collections.emptyList());
+            return Collections.emptyList();
         }
 
         List<GeoResult<RedisGeoCommands.GeoLocation<String>>> content = searchResults.getContent();
         if (content.isEmpty()) {
-            return Result.success(Collections.emptyList());
+            return Collections.emptyList();
         }
 
         List<Long> ids = new ArrayList<>(content.size());
@@ -114,7 +113,7 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements Sh
             // 【按距离排序的分页逻辑】：
             // Redis 已按距离升序返回了前 end 条数据，只需跳过前 from 条即可实现分页
             if (content.size() <= from) {
-                return Result.success(Collections.emptyList());
+                return Collections.emptyList();
             }
             content.stream().skip(from).forEach(result -> {
                 String shopIdStr = result.getContent().getName();
@@ -131,7 +130,7 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements Sh
         }
 
         if (ids.isEmpty()) {
-            return Result.success(Collections.emptyList());
+            return Collections.emptyList();
         }
 
         List<ShopVO> shops;
@@ -150,6 +149,6 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements Sh
             }
         });
 
-        return Result.success(shops);
+        return shops;
     }
 }

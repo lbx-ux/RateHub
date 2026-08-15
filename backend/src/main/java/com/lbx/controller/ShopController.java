@@ -7,6 +7,7 @@ import com.lbx.service.ShopService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import com.lbx.model.vo.ShopVO;
 import java.util.List;
 
 @RestController
@@ -32,7 +33,7 @@ public class ShopController {
 
     // 分页查询商铺信息
     @GetMapping("/of/type")
-    public Result<?> queryShopByType(ShopQueryQO queryQO) {
-        return shopService.queryShopByType(queryQO);
+    public Result<List<ShopVO>> queryShopByType(ShopQueryQO queryQO) {
+        return Result.success(shopService.queryShopByType(queryQO));
     }
 }

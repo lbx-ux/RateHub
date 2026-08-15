@@ -1,9 +1,9 @@
 package com.lbx.service;
 
-import com.lbx.common.result.Result;
 import com.lbx.model.entity.Shop;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.lbx.model.qo.ShopQueryQO;
+import com.lbx.model.vo.ShopVO;
 
 import java.util.List;
 
@@ -13,5 +13,5 @@ public interface ShopService extends IService<Shop> {
 
     List<Shop> queryShopByName(String name, Integer current);
 
-    Result<?> queryShopByType(ShopQueryQO queryQO);
+    List<ShopVO> queryShopByType(ShopQueryQO queryQO);
 }

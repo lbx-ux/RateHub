@@ -164,7 +164,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
                 setIcon(userUpdateQO.getIcon()).
                 setNickName(userUpdateQO.getNickName());
         log.info("修改用户{}",user);
-        Integer gender=0;;
+        Integer gender=0;
         if ("男".equals(userUpdateQO.getGender())) gender = 1;
         else if ("女".equals(userUpdateQO.getGender())) gender = 0;
         UserInfo userInfo = new UserInfo().
@@ -181,7 +181,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         String token=stringRedisTemplate.opsForValue().get(userkey);
         UserDTO newuserDTO=UserDTO.builder().
                 id(userDTO.getId()).nickName(userUpdateQO.getNickName()).icon(userUpdateQO.getIcon()).build();
-        stringRedisTemplate.opsForValue().set(LOGIN_TOKEN_KEY+token,JSONUtil.toJsonStr(newuserDTO));
+        stringRedisTemplate.opsForValue().set(LOGIN_TOKEN_KEY+token,JSONUtil.toJsonStr(newuserDTO),LOGIN_TOKEN_TTL,TimeUnit.MINUTES);
     }
 
     @Override
