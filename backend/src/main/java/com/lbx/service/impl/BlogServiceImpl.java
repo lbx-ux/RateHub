@@ -6,19 +6,24 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.OrderItem;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lbx.common.exception.BusinessException;
+import com.lbx.mapper.FollowMapper;
 import com.lbx.mapper.UserMapper;
+import com.lbx.model.dto.UserDTO;
 import com.lbx.model.entity.Blog;
 import com.lbx.mapper.BlogMapper;
+import com.lbx.model.entity.Follow;
 import com.lbx.model.entity.User;
 import com.lbx.model.qo.BlogQO;
 import com.lbx.model.vo.BlogOfMe;
 import com.lbx.model.vo.BlogVO;
+import com.lbx.model.vo.ScrollResult;
 import com.lbx.model.vo.UserVO;
 import com.lbx.service.BlogService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.lbx.utils.UserHolder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -32,6 +37,8 @@ import static com.lbx.common.constant.SystemConstants.DEFAULT_PAGE_SIZE;
 public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements BlogService {
     private final StringRedisTemplate stringRedisTemplate;
     private final UserMapper userMapper;
+    private final FollowMapper followMapper;
+    private final BlogMapper blogMapper;
 
     @Override
     public List<Blog> hot(Integer current) {
@@ -109,6 +116,20 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements Bl
         blog.setLiked(0);
         blog.setComments(0);
         this.save(blog);
+
+        LambdaQueryWrapper<Follow> eq = new LambdaQueryWrapper<Follow>()
+                .eq(Follow::getFollowUserId, userId);
+        List<Follow> follows = followMapper.selectList(eq);
+        if(follows==null||follows.isEmpty()){
+            return ;
+        }
+        List<Long> ids = follows.stream()
+                .map(Follow::getUserId)
+                .toList();
+        for(Long id:ids){
+            String key="feed:blog:"+id;
+            stringRedisTemplate.opsForZSet().add(key,blog.getId().toString(),System.currentTimeMillis());
+        }
     }
 
     @Override
@@ -143,7 +164,60 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements Bl
                 .eq(Blog::getUserId, userId)
                 .eq(Blog::getId, id);
         this.remove(eq);
+        stringRedisTemplate.delete(BLOG_LIKE_KEY + id);
+
+        LambdaQueryWrapper<Follow> eq1 = new LambdaQueryWrapper<Follow>()
+                .eq(Follow::getFollowUserId, userId);
+        List<Follow> follows = followMapper.selectList(eq1);
+        if(follows==null||follows.isEmpty()){
+            return null;
+        }
+        List<Long> ids = follows.stream()
+                .map(Follow::getUserId)
+                .toList();
+        for(Long userid:ids){
+            String key="feed:blog:"+userid;
+            stringRedisTemplate.opsForZSet().remove(key,id.toString());
+        }
         return null;
+    }
+
+    @Override
+    public ScrollResult queryBlogOfFollow(Long max, Integer offset) {
+        Long userId = UserHolder.getUser().getId();
+        String key="feed:blog:"+userId;
+        Set<ZSetOperations.TypedTuple<String>> typedTuples=stringRedisTemplate.opsForZSet().
+                reverseRangeByScoreWithScores(key, 0, max, offset, 3);
+        if(typedTuples==null||typedTuples.isEmpty()){
+            return null;
+        }
+        List<Long> ids=new ArrayList<>(typedTuples.size());
+        long minTime=0;
+        int os=1;
+        for (ZSetOperations.TypedTuple<String> tuple : typedTuples) {
+            String blogId = tuple.getValue();
+            ids.add(Long.valueOf(blogId));
+            long time = tuple.getScore().longValue();
+            if (time == minTime) {
+                os++;
+            } else {
+                minTime = time;
+                os = 1;
+            }
+        }
+        List<Blog> unsortedBlogs = blogMapper.selectBatchIds(ids);
+        Map<Long,Blog> blogMap=unsortedBlogs.stream()
+                .collect(Collectors.toMap(Blog::getId, blog -> blog));
+        List<Blog> blogs=ids.stream()
+                .map(blogMap::get)
+                .filter(Objects::nonNull)
+                .toList();
+        ScrollResult scrollResult =ScrollResult.builder()
+                .list(blogs)
+                .minTime(minTime)
+                .offset(os)
+                .build();
+        return  scrollResult;
     }
 
 

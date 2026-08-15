@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.lbx.model.qo.BlogQO;
 import com.lbx.model.vo.BlogOfMe;
 import com.lbx.model.vo.BlogVO;
+import com.lbx.model.vo.ScrollResult;
 import com.lbx.model.vo.UserVO;
 
 import java.util.List;
@@ -26,4 +27,6 @@ public interface BlogService extends IService<Blog> {
     List<BlogOfMe> user(Integer current, Long id);
 
     Void delete(Integer id);
+
+    ScrollResult queryBlogOfFollow(Long max, Integer offset);
 }

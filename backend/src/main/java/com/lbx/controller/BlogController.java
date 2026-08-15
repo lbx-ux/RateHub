@@ -5,6 +5,7 @@ import com.lbx.model.entity.Blog;
 import com.lbx.model.qo.BlogQO;
 import com.lbx.model.vo.BlogOfMe;
 import com.lbx.model.vo.BlogVO;
+import com.lbx.model.vo.ScrollResult;
 import com.lbx.model.vo.UserVO;
 import com.lbx.service.BlogService;
 import lombok.RequiredArgsConstructor;
@@ -61,5 +62,11 @@ public class BlogController {
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Integer id){
         return Result.success(blogService.delete(id));
+    }
+
+    @GetMapping("/of/follow")
+    public Result<ScrollResult> queryBlogOfFollow(@RequestParam("lastId") Long max,
+                                                  @RequestParam(defaultValue = "0") Integer offset){
+        return Result.success(blogService.queryBlogOfFollow(max, offset));
     }
 }
