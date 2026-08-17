@@ -17,7 +17,7 @@ const showHeader = computed(() => {
     <Header v-if="showHeader" />
     
     <!-- 主版面渲染 -->
-    <main class="rh-main-content">
+    <main class="rh-main-content" :style="!showHeader ? 'padding: 0;' : ''">
       <router-view v-slot="{ Component }">
         <transition name="slide-fade" mode="out-in">
           <keep-alive>

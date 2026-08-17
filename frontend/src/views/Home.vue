@@ -305,6 +305,10 @@ const checkSignStatus = async () => {
     if (resTotal.code === 200) {
       totalSignCount.value = resTotal.data
     }
+    const resStatus = await request.get('/user/sign/status')
+    if (resStatus.code === 200) {
+      isSigned.value = resStatus.data
+    }
   } catch (error) {
     console.error(error)
   }

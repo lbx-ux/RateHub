@@ -23,4 +23,6 @@ public interface UserService extends IService<User> {
     Long total();
 
     Long signCount();
+
+    Boolean isSignToday();
 }

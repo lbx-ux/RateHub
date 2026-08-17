@@ -220,10 +220,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             return 0L;
         }
         Long num=res.get(0);
-        if(num==0){
+        if(num==null || num==0){
             return 0L;
         }
         int count=0;
+        // 如果今天没有签到，但也允许继续算昨天的连续签到天数
+        if ((num & 1) == 0) {
+            num >>>= 1;
+        }
         while(true){
             if((num&1)==0){
                 break;
@@ -235,4 +239,13 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         return (long) count;
     }
 
+    @Override
+    public Boolean isSignToday() {
+        Long userId = UserHolder.getUser().getId();
+        LocalDateTime now = LocalDateTime.now();
+        String key = "sign:"+userId + now.format(DateTimeFormatter.ofPattern(":yyyyMM"));
+        int day = now.getDayOfMonth();
+        Boolean isSign = stringRedisTemplate.opsForValue().getBit(key, day - 1);
+        return Boolean.TRUE.equals(isSign);
+    }
 }

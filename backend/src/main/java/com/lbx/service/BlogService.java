@@ -28,5 +28,5 @@ public interface BlogService extends IService<Blog> {
 
     Void delete(Integer id);
 
-    ScrollResult queryBlogOfFollow(Long max, Integer offset);
+    ScrollResult queryBlogOfFollow(Long max, Integer offest);
 }

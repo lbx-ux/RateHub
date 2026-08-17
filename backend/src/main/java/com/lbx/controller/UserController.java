@@ -102,4 +102,9 @@ public class UserController {
     public Result<Long> signCount(){
         return Result.success(userService.signCount());
     }
+
+    @GetMapping("/sign/status")
+    public Result<Boolean> signStatus() {
+        return Result.success(userService.isSignToday());
+    }
 }

@@ -209,7 +209,7 @@ const handleLogin = async () => {
 
 <style scoped>
 .login-page-container {
-  min-height: calc(100vh - 64px);
+  min-height: 100vh;
   width: 100%;
   display: flex;
   align-items: center;

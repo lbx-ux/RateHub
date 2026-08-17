@@ -14,8 +14,10 @@ import lombok.RequiredArgsConstructor;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
+import java.util.concurrent.TimeUnit;
 
 import static com.lbx.common.constant.RedisConstants.SECKILL_LOCK_KEY;
 
@@ -24,6 +26,7 @@ import static com.lbx.common.constant.RedisConstants.SECKILL_LOCK_KEY;
 public class SeckillVoucherServiceImpl extends ServiceImpl<SeckillVoucherMapper, SeckillVoucher> implements SeckillVoucherService {
     private final VoucherOrderMapper voucherOrderMapper;
     private final RedissonClient redissonClient;
+    private final TransactionTemplate transactionTemplate;
 
     /* ==================== 手写 Set+Lua 分布式锁 ====================
      * 缺点：不可重入、锁 TTL 固定不可续期（业务超时锁过期互斥失效）、拿不到锁直接失败无重试
@@ -79,48 +82,59 @@ public class SeckillVoucherServiceImpl extends ServiceImpl<SeckillVoucherMapper,
         return createVoucherOrder(id);
     }
 
-    public Long createVoucherOrder(Long voucherId){
+    public Long createVoucherOrder(Long voucherId) {
         // 查询当前用户
         UserDTO user = UserHolder.getUser();
         Long userId = user.getId();
 
-        // 以用户为粒度加锁，让同一用户的并发请求串行执行，一人一单校验才可靠
+        // 1. 以用户为粒度加锁，让同一用户的并发请求串行执行，一人一单校验才可靠
         String lockKey = SECKILL_LOCK_KEY + userId;
         RLock lock = redissonClient.getLock(lockKey);
-        // 尝试获取锁：不指定租约时间，交给 WatchDog 看 门 狗每 10 秒自动续期，
-        // 业务执行多久锁就持有多久，解决手写锁"固定 TTL 不可续期"的问题
-        boolean isLock = lock.tryLock();
-        if(!isLock){
+        // 尝试获取锁：设置等待时间 waitTime = 0（抢不到锁立即返回 false，零阻塞快速失败）
+        // 不指定租约时间 leaseTime，依然交给 WatchDog 看门狗自动续期
+        boolean isLock;
+        try {
+            isLock = lock.tryLock(0, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException("系统繁忙，请稍后再试");
+        }
+        if (!isLock) {
             throw new BusinessException("请勿重复下单");
         }
         try {
-            //一人一单
-            Long count = voucherOrderMapper.selectCount(new LambdaQueryWrapper<VoucherOrder>()
-                    .eq(VoucherOrder::getVoucherId,voucherId)
-                    .eq(VoucherOrder::getUserId, userId));
+            // 2. 编程式事务包裹数据库写操作，天然保证：事务提交先于锁释放
+            return transactionTemplate.execute(status -> {
+                // 一人一单
+                Long count = voucherOrderMapper.selectCount(new LambdaQueryWrapper<VoucherOrder>()
+                        .eq(VoucherOrder::getVoucherId, voucherId)
+                        .eq(VoucherOrder::getUserId, userId));
 
-            // 如果 count > 0，说明该用户已经下过单
-            if (count > 0) {
-                throw new BusinessException("当前用户已购买");
-            }
+                // 如果 count > 0，说明该用户已经下过单
+                if (count > 0) {
+                    throw new BusinessException("当前用户已购买");
+                }
 
-            boolean update = this.lambdaUpdate().
-                    eq(SeckillVoucher::getVoucherId,voucherId).
-                    gt(SeckillVoucher::getStock, 0).
-                    setSql("stock=stock-1").
-                    update();
-            if(!update){
-                throw new BusinessException("当前库存不足");
-            }
+                // 扣减库存（乐观锁防超卖）
+                boolean update = this.lambdaUpdate()
+                        .eq(SeckillVoucher::getVoucherId, voucherId)
+                        .gt(SeckillVoucher::getStock, 0)
+                        .setSql("stock = stock - 1")
+                        .update();
+                if (!update) {
+                    throw new BusinessException("当前库存不足");
+                }
 
-            VoucherOrder voucherOrder = VoucherOrder.builder()
-                    .voucherId(voucherId)
-                    .userId(userId)
-                    .build();
-            voucherOrderMapper.insert(voucherOrder);
-            return voucherOrder.getId();
+                // 创建订单
+                VoucherOrder voucherOrder = VoucherOrder.builder()
+                        .voucherId(voucherId)
+                        .userId(userId)
+                        .build();
+                voucherOrderMapper.insert(voucherOrder);
+                return voucherOrder.getId();
+            });
         } finally {
-            // 无论业务成功或失败，都必须释放锁（Redisson 内部校验锁归属，仅持锁线程可释放）
+            // 3. 事务提交之后，才释放分布式锁，彻底消除并发一人一单读到未提交脏数据的风险
             lock.unlock();
         }
     }
