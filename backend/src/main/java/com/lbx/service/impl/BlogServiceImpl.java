@@ -8,7 +8,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lbx.common.exception.BusinessException;
 import com.lbx.mapper.FollowMapper;
 import com.lbx.mapper.UserMapper;
-import com.lbx.model.dto.UserDTO;
 import com.lbx.model.entity.Blog;
 import com.lbx.mapper.BlogMapper;
 import com.lbx.model.entity.Follow;
@@ -42,7 +41,7 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements Bl
 
     @Override
     public List<Blog> hot(Integer current) {
-        Page<Blog> page = new Page<>(current, DEFAULT_PAGE_SIZE);
+        Page<Blog> page = new Page<>(current, 6);
         page.addOrder(OrderItem.desc("liked"));
         Page<Blog> resultPage= this.page(page,null);
 
@@ -85,12 +84,11 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements Bl
         List<User> users = userMapper.selectBatchIds(ids);
         Map<Long, User> userMap = users.stream()
                 .collect(Collectors.toMap(User::getId, user -> user));
-        List<UserVO> list = ids.stream()
+        return ids.stream()
                 .map(userMap::get)
                 .filter(Objects::nonNull)
                 .map(user -> BeanUtil.copyProperties(user, UserVO.class))
                 .collect(Collectors.toList());
-        return list;
     }
 
     @Override

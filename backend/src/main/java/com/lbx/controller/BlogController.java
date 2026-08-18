@@ -9,7 +9,6 @@ import com.lbx.model.vo.ScrollResult;
 import com.lbx.model.vo.UserVO;
 import com.lbx.service.BlogService;
 import lombok.RequiredArgsConstructor;
-import org.apache.ibatis.annotations.Delete;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;

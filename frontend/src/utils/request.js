@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
+import { useUserStore } from '../stores/user'
 
 const request = axios.create({
   baseURL: '/api',
@@ -51,8 +52,6 @@ const stripImagePaths = (data) => {
     }
   }
 }
-
-import { useUserStore } from '../stores/user'
 
 // 请求拦截器
 request.interceptors.request.use(

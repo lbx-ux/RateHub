@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { useUserStore } from '../stores/user'
 
 // 定义路由列表
 const routes = [
@@ -75,8 +76,6 @@ const router = createRouter({
     }
   }
 })
-
-import { useUserStore } from '../stores/user'
 
 // 路由守卫
 router.beforeEach((to, from, next) => {

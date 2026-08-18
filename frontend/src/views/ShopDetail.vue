@@ -111,13 +111,6 @@
                 </div>
               </div>
             </div>
-            
-            <el-empty 
-              v-if="vouchers.length === 0" 
-              description="达仔没找到该商户的可用促销代金券" 
-              image="/imgs/radar_empty.png"
-              :image-size="160"
-            />
           </div>
         </section>
 
@@ -226,8 +219,6 @@ onMounted(() => {
   queryShopDetail()
   queryVouchers()
 })
-
-const goBack = () => router.back()
 
 const queryShopDetail = async () => {
   try {

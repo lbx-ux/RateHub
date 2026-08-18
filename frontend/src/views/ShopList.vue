@@ -214,7 +214,6 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import request from '../utils/request'
 
 const route = useRoute()
