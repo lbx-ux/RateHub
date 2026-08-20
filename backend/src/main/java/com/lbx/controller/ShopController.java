@@ -22,6 +22,12 @@ public class ShopController {
         return Result.success(shopService.queryShopById(id));
     }
 
+    @GetMapping("/no-cache/{id}")
+    public Result<Shop> queryShopNoCache(@PathVariable Long id) {
+        return Result.success(shopService.getById(id));
+    }
+
+
     //按名称模糊搜索商户
     @GetMapping("/of/name")
     public Result<List<Shop>> queryShopByName(
