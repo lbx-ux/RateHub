@@ -31,7 +31,14 @@ public class MvcConfig implements WebMvcConfigurer {
                         "/blog/hot",
                         "/user/code",
                         "/user/login",
-                        "/uv/**"         // UV 统计接口无需登录
+                        "/uv/**",
+                        // Knife4j / Swagger 文档放行
+                        "/doc.html",
+                        "/webjars/**",
+                        "/v3/api-docs/**",
+                        "/swagger-resources/**",
+                        "/swagger-ui/**",
+                        "/favicon.ico"
                 ).order(1);
     }
 }

@@ -40,43 +40,43 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements Bl
     private final BlogMapper blogMapper;
 
     @Override
-    public List<Blog> hot(Integer current) {
+    public List<BlogVO> hot(Integer current) {
         Page<Blog> page = new Page<>(current, 6);
         page.addOrder(OrderItem.desc("liked"));
-        Page<Blog> resultPage= this.page(page,null);
+        Page<Blog> resultPage = this.page(page, null);
 
-        return resultPage.getRecords();
+        return buildBlogVOList(resultPage.getRecords());
     }
 
     @Override
     public void like(Integer id) {
-        String key=BLOG_LIKE_KEY+id;
+        String key = BLOG_LIKE_KEY + id;
         Long userId = UserHolder.getUser().getId();
         Double score = stringRedisTemplate.opsForZSet().score(key, userId.toString());
-        if(score==null){
+        if (score == null) {
             boolean update = this.lambdaUpdate()
                     .setSql("liked=liked+1")
                     .eq(Blog::getId, id)
                     .update();
-            if(update){
-                stringRedisTemplate.opsForZSet().add(key,userId.toString(),System.currentTimeMillis());
+            if (update) {
+                stringRedisTemplate.opsForZSet().add(key, userId.toString(), System.currentTimeMillis());
             }
-        }else{
+        } else {
             boolean update = this.lambdaUpdate()
                     .setSql("liked=liked-1")
                     .eq(Blog::getId, id)
                     .update();
-            if(update){
-                stringRedisTemplate.opsForZSet().remove(key,userId.toString());
+            if (update) {
+                stringRedisTemplate.opsForZSet().remove(key, userId.toString());
             }
         }
     }
 
     @Override
     public List<UserVO> likes(Integer id) {
-        String key=BLOG_LIKE_KEY+id;
+        String key = BLOG_LIKE_KEY + id;
         Set<String> range = stringRedisTemplate.opsForZSet().range(key, 0, 4);
-        if(range==null || range.isEmpty()){
+        if (range == null || range.isEmpty()) {
             return Collections.emptyList();
         }
 
@@ -94,15 +94,22 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements Bl
     @Override
     public BlogVO blog(Integer id) {
         Blog blog = this.getById(id);
-        if(blog==null){
+        if (blog == null) {
             throw new BusinessException("当前博客不存在");
         }
-        User user = userMapper.selectById(blog.getUserId());
-        Double score = stringRedisTemplate.opsForZSet().score(BLOG_LIKE_KEY + id, UserHolder.getUser().getId().toString());
-        boolean isLike= score != null;
         BlogVO blogVO = BeanUtil.copyProperties(blog, BlogVO.class);
-        blogVO.setName(user.getNickName());
-        blogVO.setIsLike(isLike);
+        User user = userMapper.selectById(blog.getUserId());
+        if (user != null) {
+            blogVO.setName(user.getNickName());
+            blogVO.setIcon(user.getIcon());
+        }
+        var currentUser = UserHolder.getUser();
+        if (currentUser != null) {
+            Double score = stringRedisTemplate.opsForZSet().score(BLOG_LIKE_KEY + id, currentUser.getId().toString());
+            blogVO.setIsLike(score != null);
+        } else {
+            blogVO.setIsLike(false);
+        }
         return blogVO;
     }
 
@@ -118,15 +125,15 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements Bl
         LambdaQueryWrapper<Follow> eq = new LambdaQueryWrapper<Follow>()
                 .eq(Follow::getFollowUserId, userId);
         List<Follow> follows = followMapper.selectList(eq);
-        if(follows==null||follows.isEmpty()){
-            return ;
+        if (follows == null || follows.isEmpty()) {
+            return;
         }
         List<Long> ids = follows.stream()
                 .map(Follow::getUserId)
                 .toList();
-        for(Long id:ids){
-            String key="feed:blog:"+id;
-            stringRedisTemplate.opsForZSet().add(key,blog.getId().toString(),System.currentTimeMillis());
+        for (Long id : ids) {
+            String key = "feed:blog:" + id;
+            stringRedisTemplate.opsForZSet().add(key, blog.getId().toString(), System.currentTimeMillis());
         }
     }
 
@@ -167,15 +174,15 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements Bl
         LambdaQueryWrapper<Follow> eq1 = new LambdaQueryWrapper<Follow>()
                 .eq(Follow::getFollowUserId, userId);
         List<Follow> follows = followMapper.selectList(eq1);
-        if(follows==null||follows.isEmpty()){
+        if (follows == null || follows.isEmpty()) {
             return null;
         }
         List<Long> ids = follows.stream()
                 .map(Follow::getUserId)
                 .toList();
-        for(Long userid:ids){
-            String key="feed:blog:"+userid;
-            stringRedisTemplate.opsForZSet().remove(key,id.toString());
+        for (Long userid : ids) {
+            String key = "feed:blog:" + userid;
+            stringRedisTemplate.opsForZSet().remove(key, id.toString());
         }
         return null;
     }
@@ -183,15 +190,15 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements Bl
     @Override
     public ScrollResult queryBlogOfFollow(Long max, Integer offset) {
         Long userId = UserHolder.getUser().getId();
-        String key="feed:blog:"+userId;
-        Set<ZSetOperations.TypedTuple<String>> typedTuples=stringRedisTemplate.opsForZSet().
+        String key = "feed:blog:" + userId;
+        Set<ZSetOperations.TypedTuple<String>> typedTuples = stringRedisTemplate.opsForZSet().
                 reverseRangeByScoreWithScores(key, 0, max, offset, 3);
-        if(typedTuples==null||typedTuples.isEmpty()){
+        if (typedTuples == null || typedTuples.isEmpty()) {
             return null;
         }
-        List<Long> ids=new ArrayList<>(typedTuples.size());
-        long minTime=0;
-        int os=1;
+        List<Long> ids = new ArrayList<>(typedTuples.size());
+        long minTime = 0;
+        int os = 1;
         for (ZSetOperations.TypedTuple<String> tuple : typedTuples) {
             String blogId = tuple.getValue();
             ids.add(Long.valueOf(blogId));
@@ -204,18 +211,61 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements Bl
             }
         }
         List<Blog> unsortedBlogs = blogMapper.selectBatchIds(ids);
-        Map<Long,Blog> blogMap=unsortedBlogs.stream()
+        Map<Long, Blog> blogMap = unsortedBlogs.stream()
                 .collect(Collectors.toMap(Blog::getId, blog -> blog));
-        List<Blog> blogs=ids.stream()
+        List<Blog> blogs = ids.stream()
                 .map(blogMap::get)
                 .filter(Objects::nonNull)
                 .toList();
-        ScrollResult scrollResult =ScrollResult.builder()
-                .list(blogs)
+        List<BlogVO> blogVOList = buildBlogVOList(blogs);
+        ScrollResult scrollResult = ScrollResult.builder()
+                .list(blogVOList)
                 .minTime(minTime)
                 .offset(os)
                 .build();
-        return  scrollResult;
+        return scrollResult;
+    }
+
+    private List<BlogVO> buildBlogVOList(List<Blog> blogs) {
+        if (blogs == null || blogs.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<BlogVO> blogVOList = blogs.stream()
+                .map(blog -> BeanUtil.copyProperties(blog, BlogVO.class))
+                .collect(Collectors.toList());
+
+        // 1. 批量查询用户信息并填充 name, icon
+        Set<Long> userIds = blogVOList.stream()
+                .map(BlogVO::getUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (!userIds.isEmpty()) {
+            List<User> users = userMapper.selectBatchIds(userIds);
+            Map<Long, User> userMap = users.stream()
+                    .collect(Collectors.toMap(User::getId, u -> u));
+            blogVOList.forEach(vo -> {
+                User user = userMap.get(vo.getUserId());
+                if (user != null) {
+                    vo.setName(user.getNickName());
+                    vo.setIcon(user.getIcon());
+                }
+            });
+        }
+
+        // 2. 检查当前登录用户是否已点赞
+        var currentUser = UserHolder.getUser();
+        if (currentUser != null) {
+            Long currentUserId = currentUser.getId();
+            for (BlogVO vo : blogVOList) {
+                String key = BLOG_LIKE_KEY + vo.getId();
+                Double score = stringRedisTemplate.opsForZSet().score(key, currentUserId.toString());
+                vo.setIsLike(score != null);
+            }
+        } else {
+            blogVOList.forEach(vo -> vo.setIsLike(false));
+        }
+
+        return blogVOList;
     }
 
 

@@ -1,1131 +1,2732 @@
-# RateHub 前后端交互接口文档
+# 项目后端接口文档
 
-本文档定义了 RateHub 移动端应用与后端服务交互的 API 接口规范。所有接口的基础 URL 默认为 `/api`，鉴权 Token 在请求头中以 `authorization` 传输。
+# 用户管理
 
----
 
-## 目录
-1. [用户模块](#1-用户模块)
-2. [商铺模块](#2-商铺模块)
-3. [优惠券及秒杀模块](#3-优惠券及秒杀模块)
-4. [探店日记模块](#4-探店日记模块)
-5. [社交关系模块](#5-社交关系模块)
+## 更新个人详细资料
 
----
 
-## 1. 用户模块
+**接口地址**:`/user/update`
 
-### 1.1 发送短信验证码
-- **接口名称**：发送短信验证码
-- **接口描述**：向用户手机号发送用于登录或注册的 6 位数字验证码。
-- **请求 URL**：`/user/code`
-- **请求方式**：`POST`
-- **请求参数 (Query)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `phone` | `String` | 是 | `13812345678` | 用户接收验证码的手机号 |
 
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": null
-  }
-  ```
+**请求方式**:`PUT`
 
----
 
-### 1.2 用户登录（手机号验证码/密码登录）
-- **接口名称**：用户登录/注册
-- **接口描述**：支持验证码快速登录（若未注册则自动注册）或传统手机号密码登录。登录成功后返回 Token。
-- **请求 URL**：`/user/login`
-- **请求方式**：`POST`
-- **请求参数 (Request Body)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `phone` | `String` | 是 | `13812345678` | 手机号 |
-  | `code` | `String` | 否 | `123456` | 短信验证码（验证码登录时必填） |
-  | `password` | `String` | 否 | `123456` | 密码（密码登录时必填） |
+**请求数据类型**:`application/x-www-form-urlencoded,application/json`
 
-- **请求报文示例**：
-  ```json
-  {
-    "phone": "13812345678",
-    "code": "123456"
-  }
-  ```
 
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": "session-token-string-uuid-xxxx-xxxx"
-  }
-  ```
-  > [!NOTE]
-  > 返回的 `data` 字符串即为用户的 `Token`，前端需将其存入本地会话存储（如 `sessionStorage`），并在后续所有请求的 Request Headers 中携带 `authorization` 字段。
+**响应数据类型**:`*/*`
 
----
 
-### 1.3 获取当前登录用户基本信息
-- **接口名称**：获取当前登录用户
-- **接口描述**：通过请求头的 Token 识别并返回当前登录用户的脱敏基本信息。
-- **请求 URL**：`/user/me`
-- **请求方式**：`GET`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string-uuid-xxxx-xxxx` | 是 | 登录时获取的 JWT 或 Session Token |
+**接口描述**:<p>更新当前登录用户的昵称、头像、简介、城市、生日等信息</p>
 
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": {
-      "id": 1001,
-      "nickName": "用户_3a8b",
-      "icon": "/imgs/icons/default-icon.png"
-    }
-  }
-  ```
 
----
 
-### 1.4 查询用户详细资料
-- **接口名称**：查询用户详情
-- **接口描述**：根据用户 ID 获取该用户的社交详情资料（性别、城市、介绍等）。
-- **请求 URL**：`/user/info/{userId}`
-- **请求方式**：`GET`
+**请求示例**:
 
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": {
-      "userId": 1001,
-      "introduce": "美食达人，吃遍杭州！",
-      "gender": "男",
-      "city": "杭州",
-      "birthday": "1998-05-20"
-    }
-  }
-  ```
 
----
-
-### 1.5 退出登录
-- **接口名称**：退出登录
-- **接口描述**：清除服务器端保存的登录 Token。
-- **请求 URL**：`/user/logout`
-- **请求方式**：`POST`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string-uuid-xxxx-xxxx` | 是 | 会话 Token |
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": null
-  }
-  ```
-
----
-
-### 1.6 用户今日签到
-- **接口名称**：用户签到
-- **接口描述**：记录当前登录用户在今日的签到状态（基于 Redis Bitmap）。
-- **请求 URL**：`/user/sign`
-- **请求方式**：`POST`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string` | 是 | 用户登录 Token |
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": null
-  }
-  ```
-
----
-
-### 1.7 统计当月连续签到天数
-- **接口名称**：连续签到统计
-- **接口描述**：查询当前用户在本月截止到今天为止的连续签到天数。
-- **请求 URL**：`/user/sign/count`
-- **请求方式**：`GET`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string` | 是 | 用户登录 Token |
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": 5
-  }
-  ```
-
----
-
-### 1.8 修改个人资料
-- **接口名称**：修改资料
-- **接口描述**：修改当前登录用户的个人基本资料（昵称、城市、简介等）。
-- **请求 URL**：`/user/update`
-- **请求方式**：`PUT`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string` | 是 | 用户登录 Token |
-- **请求参数 (Request Body)**：
-  ```json
-  {
-    "nickName": "新昵称",
-    "city": "上海",
-    "introduce": "这是我的新简介",
-    "gender": "男"
-  }
-  ```
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": null
-  }
-  ```
-
----
-
-### 1.9 修改密码
-- **接口名称**：修改密码
-- **接口描述**：校验旧密码后修改为新密码。
-- **请求 URL**：`/user/password`
-- **请求方式**：`PUT`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string` | 是 | 用户登录 Token |
-- **请求参数 (Request Body)**：
-  ```json
-  {
-    "oldPassword": "旧密码",
-    "newPassword": "新密码"
-  }
-  ```
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": null
-  }
-  ```
-
----
-
-### 1.10 根据用户 ID 查询基本信息
-- **接口名称**：根据ID查用户
-- **接口描述**：根据用户 ID 获取该用户的脱敏基本信息（常用于评论区、动态列表展示）。
-- **请求 URL**：`/user/{id}`
-- **请求方式**：`GET`
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": {
-      "id": 1001,
-      "nickName": "用户_3a8b",
-      "icon": "/imgs/icons/default-icon.png"
-    }
-  }
-  ```
-
----
-
-### 1.11 上传用户头像
-- **接口名称**：上传头像
-- **接口描述**：上传用户的个人头像图片，返回图片存储访问的绝对路径 URL。
-- **请求 URL**：`/upload/avatar`
-- **请求方式**：`POST`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `Content-Type` | `multipart/form-data` | 是 | 多部分表单格式 |
-- **请求参数 (Form Data)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `file` | `File` | 是 | `[Binary]` | 头像二进制文件 |
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": "/imgs/avatar/upload_9876.jpg"
-  }
-  ```
-
----
-
-### 1.12 统计当月累计签到天数
-- **接口名称**：累计签到统计
-- **接口描述**：查询当前登录用户在本月内一共签到了多少天。
-- **请求 URL**：`/user/sign/total`
-- **请求方式**：`GET`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string` | 是 | 用户登录 Token |
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": 12
-  }
-  ```
-
----
-
-## 2. 商铺模块
-
-### 2.1 查询商铺类型列表
-- **接口名称**：查询商铺类型
-- **接口描述**：获取首页商铺的大类列表，包含分类名称及图标。
-- **请求 URL**：`/shop-type/list`
-- **请求方式**：`GET`
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": [
-      {
-        "id": 1,
-        "name": "美食",
-        "icon": "type-food.png",
-        "sort": 1
-      },
-      {
-        "id": 2,
-        "name": "KTV",
-        "icon": "type-ktv.png",
-        "sort": 2
-      }
-    ]
-  }
-  ```
-
----
-
-### 2.2 分页条件查询商铺列表
-- **接口名称**：分页条件查询商铺
-- **接口描述**：根据商铺分类、排序规则及用户当前地理位置，查询附近的商铺。
-- **请求 URL**：`/shop/of/type`
-- **请求方式**：`GET`
-- **请求参数 (Query)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `typeId` | `Long` | 是 | `1` | 商铺分类 ID |
-  | `current` | `Integer` | 是 | `1` | 当前页码 |
-  | `sortBy` | `String` | 否 | `comments` | 排序字段（支持 `comments`-人气, `score`-评分, 空值则按距离排序） |
-  | `distance` | `Integer` | 否 | `5000` | 距离范围限制，单位为米（如：`1000`, `3000`, `5000`）。为空时代表不限制距离 |
-  | `x` | `Double` | 否 | `120.149993` | 用户当前经度 |
-  | `y` | `Double` | 否 | `30.334229` | 用户当前纬度 |
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": [
-      {
-        "id": 2001,
-        "name": "西湖醋鱼楼",
-        "images": "https://img.example.com/fish.jpg",
-        "score": 48,
-        "comments": 150,
-        "avgPrice": 98,
-        "area": "西湖景区",
-        "distance": 850.5,
-        "address": "杭州市西湖区孤山路1号"
-      }
-    ]
-  }
-  ```
-  > [!NOTE]
-  > `score` 字段乘以 0.1 即为展示的评分星级（例如 `48` 对应星级 `4.8`）。
-
----
-
-### 2.3 根据ID获取商铺详情
-- **接口名称**：查询商铺详情
-- **接口描述**：根据商铺 ID 获取商铺的所有详细配置字段。
-- **请求 URL**：`/shop/{id}`
-- **请求方式**：`GET`
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": {
-      "id": 2001,
-      "name": "西湖醋鱼楼",
-      "images": "https://img.example.com/fish1.jpg,https://img.example.com/fish2.jpg",
-      "score": 48,
-      "comments": 150,
-      "avgPrice": 98,
-      "area": "西湖景区",
-      "address": "杭州市西湖区孤山路1号",
-      "openHours": "10:00-22:00"
-    }
-  }
-  ```
-
----
-
-### 2.4 新增商铺
-- **接口名称**：新增商铺
-- **接口描述**：供后台管理系统使用，添加新的商铺信息到系统。
-- **请求 URL**：`/shop`
-- **请求方式**：`POST`
-- **请求参数 (Request Body)**：
-  ```json
-  {
-    "name": "新商铺名称",
-    "typeId": 1,
-    "images": "https://img.example.com/shop.jpg",
-    "area": "西湖区",
-    "address": "文一西路",
-    "x": 120.0,
-    "y": 30.0,
-    "avgPrice": 100,
-    "openHours": "09:00-22:00"
-  }
-  ```
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": 2002
-  }
-  ```
-  > [!NOTE]
-  > 返回值为新商铺的 ID。
-
----
-
-### 2.5 更新商铺信息
-- **接口名称**：更新商铺
-- **接口描述**：供后台管理系统使用，修改已有商铺的信息。
-- **请求 URL**：`/shop`
-- **请求方式**：`PUT`
-- **请求参数 (Request Body)**：包含商铺完整信息，必须携带 `id`。
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": null
-  }
-  ```
-
----
-
-### 2.6 按名称搜索商铺
-- **接口名称**：搜索商铺
-- **接口描述**：根据商铺名称的关键字分页模糊搜索商铺。
-- **请求 URL**：`/shop/of/name`
-- **请求方式**：`GET`
-- **请求参数 (Query)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `name` | `String` | 否 | `西湖` | 搜索关键字 |
-  | `current` | `Integer` | 否 | `1` | 当前页码，默认 1 |
-- **响应数据示例 (成功)**：与 2.2 接口一致。
-
----
-
-## 3. 优惠券及秒杀模块
-
-### 3.1 查询商铺优惠券列表
-- **接口名称**：查询商铺优惠券
-- **接口描述**：获取指定商铺下的代金券与限时抢购（秒杀）优惠券。
-- **请求 URL**：`/voucher/list/{shopId}`
-- **请求方式**：`GET`
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": [
-      {
-        "id": 101,
-        "title": "100元代金券",
-        "subTitle": "全场通用",
-        "payValue": 9000,
-        "actualValue": 10000,
-        "type": 0
-      },
-      {
-        "id": 102,
-        "title": "50元限量秒杀券",
-        "subTitle": "限时抢购",
-        "payValue": 1000,
-        "actualValue": 5000,
-        "type": 1,
-        "stock": 50,
-        "beginTime": "2026-07-03T20:00:00",
-        "endTime": "2026-07-03T22:00:00"
-      }
-    ]
-  }
-  ```
-  > [!NOTE]
-  > `payValue` 和 `actualValue` 的单位为“分”（例如 `9000` 表示 90 元）。`type = 1` 代表是限时秒杀券。
-
----
-
-### 3.2 秒杀优惠券下单抢购
-- **接口名称**：秒杀优惠券下单
-- **接口描述**：在高并发场景下提交抢购秒杀优惠券请求。
-- **请求 URL**：`/voucher-order/seckill/{id}`
-- **请求方式**：`POST`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string-uuid-xxxx-xxxx` | 是 | 登录凭证 |
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": 9876543210123
-  }
-  ```
-  > [!NOTE]
-  > 抢购成功时，返回的 `data` 为新建的秒杀订单唯一 ID (Long)。
-
----
-
-### 3.3 新增普通优惠券
-- **接口名称**：新增普通券
-- **接口描述**：供后台管理系统使用，给指定商铺新增一张不限量的普通代金券。
-- **请求 URL**：`/voucher`
-- **请求方式**：`POST`
-- **请求参数 (Request Body)**：
-  ```json
-  {
-    "shopId": 2001,
-    "title": "50元代金券",
-    "subTitle": "满100可用",
-    "rules": "不与其他优惠共享",
-    "payValue": 4500,
-    "actualValue": 5000,
-    "type": 0
-  }
-  ```
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": 103
-  }
-  ```
-
----
-
-### 3.4 新增秒杀优惠券
-- **接口名称**：新增秒杀券
-- **接口描述**：供后台管理系统使用，给指定商铺新增一张限量的秒杀代金券，并同步库存到 Redis。
-- **请求 URL**：`/voucher/seckill`
-- **请求方式**：`POST`
-- **请求参数 (Request Body)**：
-  ```json
-  {
-    "shopId": 2001,
-    "title": "100元限量秒杀券",
-    "subTitle": "国庆大促",
-    "rules": "每人限领一张",
-    "payValue": 5000,
-    "actualValue": 10000,
-    "type": 1,
-    "stock": 100,
-    "beginTime": "2026-10-01T00:00:00",
-    "endTime": "2026-10-07T23:59:59"
-  }
-  ```
-- **响应数据示例 (成功)**：与 3.3 接口一致。
-
----
-
-### 3.5 普通优惠券下单购买
-- **接口名称**：普通券下单
-- **接口描述**：购买不限量的普通代金券。
-- **请求 URL**：`/voucher-order/normal/{id}`
-- **请求方式**：`POST`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string` | 是 | 登录凭证 |
-- **请求参数 (Path)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `id` | `Long` | 是 | `101` | 优惠券 ID |
-- **响应数据示例 (成功)**：返回新建订单的唯一 ID。与 3.2 接口一致。
-
----
-
-### 3.6 查询我的优惠券订单
-- **接口名称**：我的订单
-- **接口描述**：查询当前登录用户购买的所有普通优惠券和秒杀优惠券记录。
-- **请求 URL**：`/voucher-order/my`
-- **请求方式**：`GET`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string` | 是 | 登录凭证 |
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": [
-      {
-        "id": 9876543210123,
-        "voucherId": 102,
-        "payTime": "2026-07-30T10:00:00",
-        "status": 1
-      }
-    ]
-  }
-  ```
-
----
-
-## 4. 探店日记模块
-
-### 4.1 分页查询热门探店日记
-- **接口名称**：分页查询热门日记
-- **接口描述**：在首页或推荐流展示当前最受欢迎（点赞数多）的笔记列表。
-- **请求 URL**：`/blog/hot`
-- **请求方式**：`GET`
-- **请求参数 (Query)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `current` | `Integer` | 是 | `1` | 当前页码 |
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": [
-      {
-        "id": 501,
-        "userId": 1001,
-        "name": "小明说吃",
-        "icon": "/imgs/avatar/xm.png",
-        "title": "宝藏杭州菜馆打卡！",
-        "images": "https://img.example.com/blog1.jpg",
-        "liked": 23,
-        "isLike": false
-      }
-    ]
-  }
-  ```
-
----
-
-### 4.2 按ID查询日记详情
-- **接口名称**：根据ID查询日记
-- **接口描述**：获取日记的详细内容，并查询当前访问用户是否对该日记点过赞。
-- **请求 URL**：`/blog/{id}`
-- **请求方式**：`GET`
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": {
-      "id": 501,
-      "userId": 1001,
-      "name": "小明说吃",
-      "icon": "/imgs/avatar/xm.png",
-      "title": "宝藏杭州菜馆打卡！",
-      "content": "今天终于打卡了这家被疯狂安利的馆子，菜品美味十足，环境极有江南风韵...",
-      "images": "https://img.example.com/blog1.jpg,https://img.example.com/blog2.jpg",
-      "liked": 23,
-      "isLike": true,
-      "shopId": 2001,
-      "createTime": "2026-07-03T12:00:00"
-    }
-  }
-  ```
-
----
-
-### 4.3 笔记图片上传
-- **接口名称**：上传笔记图片
-- **接口描述**：在发日记时上传单张图片，后端保存并返回图片访问 URL 路径。
-- **请求 URL**：`/upload/blog`
-- **请求方式**：`POST`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `Content-Type` | `multipart/form-data` | 是 | 声明为多部分表单格式 |
-- **请求参数 (Form Data)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `file` | `File` | 是 | `[Binary]` | 图片二进制文件 |
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": "/blogs/upload_abcd123.jpg"
-  }
-  ```
-
----
-
-### 4.4 删除上传的笔记图片
-- **接口名称**：删除笔记图片
-- **接口描述**：发布前撤销上传某张图片，以在服务端清理文件占用的空间。
-- **请求 URL**：`/upload/blog/delete`
-- **请求方式**：`GET`
-- **请求参数 (Query)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `name` | `String` | 是 | `/imgs/blogs/upload_abcd123.jpg` | 要删除的图片完整相对路径 |
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": null
-  }
-  ```
-
----
-
-### 4.5 发布探店笔记
-- **接口名称**：发布笔记
-- **接口描述**：提交笔记的标题、内容、关联商户及关联图片链接以正式发布。
-- **请求 URL**：`/blog`
-- **请求方式**：`POST`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string-uuid-xxxx-xxxx` | 是 | 用户登录 Token |
-
-- **请求参数 (Request Body)**：
-  ```json
-  {
-    "title": "美味打卡",
-    "content": "这家烤肉店绝了，环境优雅服务非常周到！",
-    "images": "/imgs/blogs/upload_1.jpg,/imgs/blogs/upload_2.jpg",
-    "shopId": 2001
-  }
-  ```
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": 502
-  }
-  ```
-
----
-
-### 4.6 笔记点赞/取消点赞
-- **接口名称**：笔记点赞/取消点赞
-- **接口描述**：对探店日记执行点赞（如果是首次点赞）或取消点赞（如果已赞过）的操作。
-- **请求 URL**：`/blog/like/{id}`
-- **请求方式**：`PUT`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string-uuid-xxxx-xxxx` | 是 | 登录凭据 |
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": null
-  }
-  ```
-
----
-
-### 4.7 查询点赞用户列表
-- **接口名称**：查询点赞用户
-- **接口描述**：获取最先给该日记点赞的 5 位用户的基本资料（用于在日记详情中显示点赞头像列表）。
-- **请求 URL**：`/blog/likes/{id}`
-- **请求方式**：`GET`
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": [
-      {
-        "id": 1002,
-        "nickName": "吃货小红",
-        "icon": "/imgs/avatar/xh.png"
-      },
-      {
-        "id": 1003,
-        "nickName": "阿强爱吃饭",
-        "icon": "/imgs/avatar/aq.png"
-      }
-    ]
-  }
-  ```
-
----
-
-### 4.8 滚动加载已关注达人的笔记（推送模式）
-- **接口名称**：获取关注者笔记
-- **接口描述**：在“关注”Tab页中滚动加载用户所关注达人的最新发布的探店日记。
-- **请求 URL**：`/blog/of/follow`
-- **请求方式**：`GET`
-- **请求参数 (Query)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `offset` | `Integer` | 是 | `0` | 上次拉取的最后一个元素和当前最小时间戳相同的偏移量个数 |
-  | `lastId` | `Long` | 是 | `1688382900000` | 上次查询返回的最后一条笔记的发布时间戳 |
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": {
-      "list": [
-        {
-          "id": 503,
-          "title": "最新烧烤推荐",
-          "images": "https://img.example.com/sk.jpg",
-          "name": "烤肉大佬",
-          "icon": "/imgs/avatar/dl.png",
-          "liked": 88
-        }
-      ],
-      "minTime": 1688381800000,
-      "offset": 1
-    }
-  }
-  ```
-
----
-
----
-
-### 4.9 查询我的探店日记
-- **接口名称**：我的日记
-- **接口描述**：分页查询当前登录用户自己发布的所有探店日记。
-- **请求 URL**：`/blog/of/me`
-- **请求方式**：`GET`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string` | 是 | 用户登录 Token |
-- **请求参数 (Query)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `current` | `Integer` | 否 | `1` | 当前页码，默认 1 |
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": [
-      {
-        "id": 501,
-        "title": "美味打卡",
-        "images": "https://img.example.com/blog1.jpg",
-        "liked": 23
-      }
-    ]
-  }
-  ```
-
----
-
-### 4.10 查询指定用户的探店日记
-- **接口名称**：指定用户日记
-- **接口描述**：分页查询某个指定用户发布的所有探店日记（用于查看他人主页）。
-- **请求 URL**：`/blog/of/user`
-- **请求方式**：`GET`
-- **请求参数 (Query)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `id` | `Long` | 是 | `1001` | 目标用户 ID |
-  | `current` | `Integer` | 否 | `1` | 当前页码，默认 1 |
-- **响应数据示例 (成功)**：与 4.9 接口一致。
-
----
-
-### 4.11 删除探店日记
-- **接口名称**：删除日记
-- **接口描述**：删除当前登录用户自己发布的一篇探店日记。
-- **请求 URL**：`/blog/{id}`
-- **请求方式**：`DELETE`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string` | 是 | 用户登录 Token |
-- **请求参数 (Path)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `id` | `Long` | 是 | `501` | 要删除的日记 ID |
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": null
-  }
-  ```
-
----
-
-## 5. 探店日记评论模块
-
-### 5.1 发布评论
-- **接口名称**：发布评论
-- **接口描述**：在指定的探店日记下发布文本评论。
-- **请求 URL**：`/blog-comments`
-- **请求方式**：`POST`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string` | 是 | 登录凭据 |
-- **请求参数 (Request Body)**：
-  ```json
-  {
-    "blogId": 501,
-    "content": "这家店看起来真不错！"
-  }
-  ```
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": null
-  }
-  ```
-
----
-
-### 5.2 查询日记下的评论列表
-- **接口名称**：查询评论
-- **接口描述**：根据日记 ID 获取该日记下的所有评论列表。
-- **请求 URL**：`/blog-comments`
-- **请求方式**：`GET`
-- **请求参数 (Query)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `blogId` | `Long` | 是 | `501` | 被评论的探店日记 ID |
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": [
-      {
-        "id": 1,
-        "blogId": 501,
-        "userId": 1002,
-        "content": "这家店看起来真不错！",
-        "createTime": "2026-07-30T10:00:00"
-      }
-    ]
-  }
-  ```
-
----
-
-## 6. 社交关系模块
-
-### 5.1 关注或取关达人
-- **接口名称**：关注达人
-- **接口描述**：关注或取消关注某位发布探店笔记的达人。
-- **请求 URL**：`/follow/{userId}/{isFollow}`
-- **请求方式**：`PUT`
-- **请求参数 (Path)**：
-  | 参数名 | 类型 | 是否必填 | 示例值 | 说明 |
-  | :--- | :--- | :--- | :--- | :--- |
-  | `userId` | `Long` | 是 | `1001` | 目标用户 ID |
-  | `isFollow` | `Boolean` | 是 | `true` | `true`-关注, `false`-取关 |
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": null
-  }
-  ```
-
----
-
-### 5.2 查询是否已关注目标用户
-- **接口名称**：查询关注状态
-- **接口描述**：检测当前登录用户与指定目标用户的关注纽带。
-- **请求 URL**：`/follow/or/not/{userId}`
-- **请求方式**：`GET`
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": true
-  }
-  ```
-
----
-
-### 5.3 查询与他人的共同关注列表
-- **接口名称**：共同关注
-- **接口描述**：查询当前用户与目标用户同时关注的达人交集列表。
-- **请求 URL**：`/follow/common/{id}`
-- **请求方式**：`GET`
-
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": [
-      {
-        "id": 1005,
-        "nickName": "大胃王阿豪",
-        "icon": "/imgs/avatar/ah.png"
-      }
-    ]
-  }
-  ```
-
----
-
-### 6.4 查询我的关注列表
-- **接口名称**：我的关注
-- **接口描述**：查询当前登录用户关注的所有达人列表。
-- **请求 URL**：`/follow/of/me`
-- **请求方式**：`GET`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string` | 是 | 用户登录 Token |
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": [
-      {
-        "id": 1005,
-        "nickName": "大胃王阿豪",
-        "icon": "/imgs/avatar/ah.png"
-      }
-    ]
-  }
-  ```
-
----
-
-### 6.5 查询我的粉丝列表
-- **接口名称**：我的粉丝
-- **接口描述**：查询所有关注了当前登录用户的粉丝列表。
-- **请求 URL**：`/follow/fans/me`
-- **请求方式**：`GET`
-- **请求头 (Request Headers)**：
-  | 参数名 | 参数值 | 是否必填 | 说明 |
-  | :--- | :--- | :--- | :--- |
-  | `authorization` | `session-token-string` | 是 | 用户登录 Token |
-- **响应数据示例 (成功)**：与 6.4 接口一致。
-
----
-
-## 7. 通用返回结构与状态码
-
-### 7.1 通用响应格式说明
-后端所有接口使用统一返回对象体封装 Result<T>：
-```json
+```javascript
 {
-  "code": 200,       // 响应状态码 (200: 成功, 非200: 失败)
-  "message": "操作成功", // 提示信息 (成功或失败提示)
-  "data": {},        // 业务核心载荷
-  "total": null      // 分页总条数 (可选，仅在分页返回时非空)
+  "birthday": "2000-01-01",
+  "introduce": "热爱美食与分享的探店达人",
+  "city": "杭州",
+  "gender": "0",
+  "icon": "http://localhost:9000/ratehub/avatar/example.jpg",
+  "nickName": "RateHub_user"
 }
 ```
 
-### 7.2 异常响应格式
-当请求失败或发生业务异常时，data 始终为 null：
-```json
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|userUpdateQO|修改个人资料参数|body|true|UserUpdateQO|UserUpdateQO|
+|&emsp;&emsp;birthday|出生日期||false|string(date)||
+|&emsp;&emsp;introduce|个人简介||false|string||
+|&emsp;&emsp;city|所在城市||false|string||
+|&emsp;&emsp;gender|性别（0: 男, 1: 女）||false|string||
+|&emsp;&emsp;icon|头像图片地址||false|string||
+|&emsp;&emsp;nickName|用户昵称||false|string||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultVoid|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|object||
+
+
+**响应示例**:
+```javascript
 {
-  "code": 500,
-  "message": "系统内部异常",
-  "data": null,
-  "total": null
+	"code": 200,
+	"message": "操作成功",
+	"data": {}
 }
 ```
 
-### 7.3 统一业务状态码 (ResultCode)
-- 200 (SUCCESS)：操作成功。
-- 400 (PARAM_ERROR)：参数校验失败。
-- 401 (UNAUTHORIZED)：暂未登录或token已经过期。
-- 403 (FORBIDDEN)：没有相关权限。
-- 500 (ERROR)：系统内部异常（如数据库断连、未知系统异常）。
 
----
+## 修改登录密码
 
-## 8. 数据统计模块
 
-### 8.1 平台全局 UV 统计
-- **接口名称**：平台UV统计
-- **接口描述**：查询平台的独立访客数（UV），包括今日、本周和近30天的累计 UV。该接口供前端全局展示。
-- **请求 URL**：`/uv/stats`
-- **请求方式**：`GET`
-- **响应数据示例 (成功)**：
-  ```json
-  {
-    "code": 200,
-    "message": "操作成功",
-    "data": {
-      "daily": 1254,
-      "weekly": 8450,
-      "monthly": 34502
-    }
-  }
-  ```
+**接口地址**:`/user/password`
+
+
+**请求方式**:`PUT`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded,application/json`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>校验旧密码并更新为新密码</p>
+
+
+
+**请求示例**:
+
+
+```javascript
+{
+  "oldPassword": "123456",
+  "newPassword": "654321"
+}
+```
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|passwordQO|修改密码请求参数|body|true|PasswordQO|PasswordQO|
+|&emsp;&emsp;oldPassword|旧密码||true|string||
+|&emsp;&emsp;newPassword|新密码（4-10位）||true|string||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultVoid|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|object||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {}
+}
+```
+
+
+## 用户今日签到
+
+
+**接口地址**:`/user/sign`
+
+
+**请求方式**:`POST`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>基于 Redis BitMap 进行每日签到记录</p>
+
+
+
+**请求参数**:
+
+
+暂无
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultVoid|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|object||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {}
+}
+```
+
+
+## 退出登录
+
+
+**接口地址**:`/user/logout`
+
+
+**请求方式**:`POST`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>注销当前登录状态并从 Redis 中清除用户 Token</p>
+
+
+
+**请求参数**:
+
+
+暂无
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultVoid|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|object||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {}
+}
+```
+
+
+## 用户登录-注册
+
+
+**接口地址**:`/user/login`
+
+
+**请求方式**:`POST`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded,application/json`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>支持手机验证码登录或密码登录；首次登录自动注册并返回 Token</p>
+
+
+
+**请求示例**:
+
+
+```javascript
+{
+  "phone": "13800138000",
+  "code": "123456",
+  "password": "123456"
+}
+```
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|userQO|手机号/密码/验证码登录请求参数|body|true|UserQO|UserQO|
+|&emsp;&emsp;phone|手机号||true|string||
+|&emsp;&emsp;code|短信验证码（验证码登录时必填）||false|string||
+|&emsp;&emsp;password|登录密码（密码登录时必填）||false|string||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultString|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": ""
+}
+```
+
+
+## 发送短信验证码
+
+
+**接口地址**:`/user/code`
+
+
+**请求方式**:`POST`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>向指定手机号发送短信验证码并缓存至 Redis，有效期5分钟</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|phone|手机号|query|true|string||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultVoid|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|object||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {}
+}
+```
+
+
+## 根据ID查询用户基本信息
+
+
+**接口地址**:`/user/{id}`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>根据指定用户ID获取用户昵称和头像等信息</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|id|用户ID|path|true|integer(int64)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultUserDTO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data||UserDTO|UserDTO|
+|&emsp;&emsp;id|用户ID|integer(int64)||
+|&emsp;&emsp;nickName|用户昵称|string||
+|&emsp;&emsp;icon|用户头像URL|string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {
+		"id": 1,
+		"nickName": "RateHub_user",
+		"icon": "http://localhost:9000/ratehub/avatar/default.png"
+	}
+}
+```
+
+
+## 查询本月累计签到天数
+
+
+**接口地址**:`/user/sign/total`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>统计当前登录用户本月已签到的总天数</p>
+
+
+
+**请求参数**:
+
+
+暂无
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultLong|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|integer(int64)|integer(int64)|
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": 0
+}
+```
+
+
+## 查询今日签到状态
+
+
+**接口地址**:`/user/sign/status`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>判断当前登录用户今日是否已经签到</p>
+
+
+
+**请求参数**:
+
+
+暂无
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultBoolean|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|boolean||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": true
+}
+```
+
+
+## 查询截至今日连续签到天数
+
+
+**接口地址**:`/user/sign/count`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>从今日开始往前计算连续签到天数</p>
+
+
+
+**请求参数**:
+
+
+暂无
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultLong|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|integer(int64)|integer(int64)|
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": 0
+}
+```
+
+
+## 获取当前登录用户信息
+
+
+**接口地址**:`/user/me`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>获取当前登录用户的基本信息（昵称、头像）</p>
+
+
+
+**请求参数**:
+
+
+暂无
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultUserVO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data||UserVO|UserVO|
+|&emsp;&emsp;id|用户ID|integer(int64)||
+|&emsp;&emsp;nickName|用户昵称|string||
+|&emsp;&emsp;icon|用户头像URL|string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {
+		"id": 1,
+		"nickName": "RateHub_user",
+		"icon": "http://localhost:9000/ratehub/avatar/default.png"
+	}
+}
+```
+
+
+## 获取用户详细资料
+
+
+**接口地址**:`/user/info/{userId}`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>根据用户ID获取详细资料（城市、简介、性别、生日等）</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|userId|用户ID|path|true|integer(int64)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultUserInfoDTO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data||UserInfoDTO|UserInfoDTO|
+|&emsp;&emsp;userId|用户ID|integer(int64)||
+|&emsp;&emsp;city|所在城市|string||
+|&emsp;&emsp;introduce|个人介绍|string||
+|&emsp;&emsp;gender|性别（0: 男, 1: 女）|integer(int32)||
+|&emsp;&emsp;birthday|生日|string(date)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {
+		"userId": 1,
+		"city": "杭州",
+		"introduce": "热爱生活，记录美好日常",
+		"gender": 0,
+		"birthday": "2000-01-01"
+	}
+}
+```
+
+
+# 文件上传管理
+
+
+## 上传日记图片
+
+
+**接口地址**:`/upload/blog`
+
+
+**请求方式**:`POST`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded,multipart/form-data`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>上传探店日记图片至 MinIO 对象存储并返回访问 URL</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|file|日记配图文件|query|true|file||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultString|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": ""
+}
+```
+
+
+## 上传用户头像
+
+
+**接口地址**:`/upload/avatar`
+
+
+**请求方式**:`POST`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded,multipart/form-data`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>上传用户头像至 MinIO 对象存储并返回访问 URL</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|file|头像图片文件|query|true|file||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultString|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": ""
+}
+```
+
+
+## 删除图片文件
+
+
+**接口地址**:`/upload/blog/delete`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>根据图片的完整 URL 从 MinIO 中移除对应文件</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|name|待删除图片的完整 URL|query|true|string||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultVoid|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|object||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {}
+}
+```
+
+
+# 用户关注管理
+
+
+## 关注-取消关注用户
+
+
+**接口地址**:`/follow/{userId}/{isFollow}`
+
+
+**请求方式**:`PUT`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>更新关注关系并将关注数据同步至 Redis Set 以支持共同关注</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|userId|目标用户ID|path|true|integer(int64)||
+|isFollow|是否关注（true: 关注, false: 取关）|path|true|boolean||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultVoid|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|object||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {}
+}
+```
+
+
+## 查询是否关注目标用户
+
+
+**接口地址**:`/follow/or/not/{userId}`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>判断当前登录用户是否已经关注了指定用户</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|userId|目标用户ID|path|true|integer(int64)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultBoolean|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|boolean||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": true
+}
+```
+
+
+## 查询我的关注列表
+
+
+**接口地址**:`/follow/of/me`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>获取当前登录用户关注的所有用户列表</p>
+
+
+
+**请求参数**:
+
+
+暂无
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultListUserVO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|array|UserVO|
+|&emsp;&emsp;id|用户ID|integer(int64)||
+|&emsp;&emsp;nickName|用户昵称|string||
+|&emsp;&emsp;icon|用户头像URL|string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": [
+		{
+			"id": 1,
+			"nickName": "RateHub_user",
+			"icon": "http://localhost:9000/ratehub/avatar/default.png"
+		}
+	]
+}
+```
+
+
+## 查询我的粉丝列表
+
+
+**接口地址**:`/follow/fans/me`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>获取关注了当前登录用户的所有粉丝列表</p>
+
+
+
+**请求参数**:
+
+
+暂无
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultListUserVO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|array|UserVO|
+|&emsp;&emsp;id|用户ID|integer(int64)||
+|&emsp;&emsp;nickName|用户昵称|string||
+|&emsp;&emsp;icon|用户头像URL|string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": [
+		{
+			"id": 1,
+			"nickName": "RateHub_user",
+			"icon": "http://localhost:9000/ratehub/avatar/default.png"
+		}
+	]
+}
+```
+
+
+## 查询共同关注用户列表
+
+
+**接口地址**:`/follow/common/{id}`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>基于 Redis Set 求交集获取当前用户与目标用户的共同关注列表</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|id|目标用户ID|path|true|integer(int64)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultListUserVO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|array|UserVO|
+|&emsp;&emsp;id|用户ID|integer(int64)||
+|&emsp;&emsp;nickName|用户昵称|string||
+|&emsp;&emsp;icon|用户头像URL|string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": [
+		{
+			"id": 1,
+			"nickName": "RateHub_user",
+			"icon": "http://localhost:9000/ratehub/avatar/default.png"
+		}
+	]
+}
+```
+
+
+# 探店日记管理
+
+
+## 点赞-取消点赞日记
+
+
+**接口地址**:`/blog/like/{id}`
+
+
+**请求方式**:`PUT`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>基于 Redis ZSet 实现点赞与取消点赞，记录点赞时间并同步点赞数</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|id|日记ID|path|true|integer(int32)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultVoid|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|object||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {}
+}
+```
+
+
+## 发布探店日记
+
+
+**接口地址**:`/blog`
+
+
+**请求方式**:`POST`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded,application/json`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>保存探店日记并推送到所有粉丝的 Feed 收件箱</p>
+
+
+
+**请求示例**:
+
+
+```javascript
+{
+  "shopId": 1,
+  "title": "打卡西湖边这家绝美咖啡馆！",
+  "images": "http://localhost:9000/ratehub/blog/1.jpg,http://localhost:9000/ratehub/blog/2.jpg",
+  "content": "环境非常棒，服务态度好，推荐招牌冰美式和巴斯克蛋糕。"
+}
+```
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|blogQO|发布探店日记请求参数|body|true|BlogQO|BlogQO|
+|&emsp;&emsp;shopId|关联商户ID||true|integer(int64)||
+|&emsp;&emsp;title|日记标题||true|string||
+|&emsp;&emsp;images|日记图片列表（逗号分隔的图片URL）||false|string||
+|&emsp;&emsp;content|日记正文内容||false|string||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultVoid|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|object||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {}
+}
+```
+
+
+## 查询探店日记详情
+
+
+**接口地址**:`/blog/{id}`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>根据日记ID查询日记详情，包含发布者信息及当前用户点赞状态</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|id|日记ID|path|true|integer(int32)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultBlogVO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data||BlogVO|BlogVO|
+|&emsp;&emsp;id|日记ID|integer(int64)||
+|&emsp;&emsp;shopId|商户ID|integer(int64)||
+|&emsp;&emsp;userId|发布者用户ID|integer(int64)||
+|&emsp;&emsp;name|发布者昵称|string||
+|&emsp;&emsp;icon|发布者头像URL|string||
+|&emsp;&emsp;title|日记标题|string||
+|&emsp;&emsp;images|日记图片列表（逗号分隔的图片URL）|string||
+|&emsp;&emsp;content|日记正文内容|string||
+|&emsp;&emsp;liked|点赞数量|integer(int32)||
+|&emsp;&emsp;comments|评论数量|integer(int32)||
+|&emsp;&emsp;isLike|当前登录用户是否已点赞（true: 已点赞, false: 未点赞）|boolean||
+|&emsp;&emsp;createTime|发布时间|string(date-time)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {
+		"id": 1,
+		"shopId": 1,
+		"userId": 1,
+		"name": "RateHub_user",
+		"icon": "http://localhost:9000/ratehub/avatar/default.png",
+		"title": "打卡西湖边这家绝美咖啡馆！",
+		"images": "http://localhost:9000/ratehub/blog/1.jpg,http://localhost:9000/ratehub/blog/2.jpg",
+		"content": "环境非常棒，服务态度好，推荐招牌冰美式和巴斯克蛋糕。",
+		"liked": 128,
+		"comments": 36,
+		"isLike": false,
+		"createTime": ""
+	}
+}
+```
+
+
+## 删除探店日记
+
+
+**接口地址**:`/blog/{id}`
+
+
+**请求方式**:`DELETE`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>删除日记并从所有粉丝的 Feed 收件箱中移除</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|id|日记ID|path|true|integer(int32)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultVoid|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|object||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {}
+}
+```
+
+
+## 分页查询指定用户的日记
+
+
+**接口地址**:`/blog/of/user`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>获取指定用户发布的所有探店日记</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|id|用户ID|query|true|integer(int64)||
+|current|页码|query|false|integer(int32)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultListBlogOfMe|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|array|BlogOfMe|
+|&emsp;&emsp;id|日记ID|integer(int64)||
+|&emsp;&emsp;title|日记标题|string||
+|&emsp;&emsp;images|日记图片列表（逗号分隔）|string||
+|&emsp;&emsp;liked|点赞数量|integer(int32)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": [
+		{
+			"id": 1,
+			"title": "打卡西湖边这家绝美咖啡馆！",
+			"images": "http://localhost:9000/ratehub/blog/1.jpg",
+			"liked": 12
+		}
+	]
+}
+```
+
+
+## 分页查询当前登录用户的日记
+
+
+**接口地址**:`/blog/of/me`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>获取当前登录用户发布的所有探店日记</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|current|页码|query|false|integer(int32)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultListBlogOfMe|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|array|BlogOfMe|
+|&emsp;&emsp;id|日记ID|integer(int64)||
+|&emsp;&emsp;title|日记标题|string||
+|&emsp;&emsp;images|日记图片列表（逗号分隔）|string||
+|&emsp;&emsp;liked|点赞数量|integer(int32)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": [
+		{
+			"id": 1,
+			"title": "打卡西湖边这家绝美咖啡馆！",
+			"images": "http://localhost:9000/ratehub/blog/1.jpg",
+			"liked": 12
+		}
+	]
+}
+```
+
+
+## 滚动分页查询关注流 Feed
+
+
+**接口地址**:`/blog/of/follow`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>基于 Redis ZSet 滚动分页拉取当前用户关注的博主发布的最新日记</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|lastId|上一次查询的最小时间戳（作为游标）|query|true|integer(int64)||
+|offset|偏移量（与 minTime 相同的数量）|query|false|integer(int32)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultScrollResult|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data||ScrollResult|ScrollResult|
+|&emsp;&emsp;list|数据列表|array|BlogVO|
+|&emsp;&emsp;&emsp;&emsp;id|日记ID|integer(int64)||
+|&emsp;&emsp;&emsp;&emsp;shopId|商户ID|integer(int64)||
+|&emsp;&emsp;&emsp;&emsp;userId|发布者用户ID|integer(int64)||
+|&emsp;&emsp;&emsp;&emsp;name|发布者昵称|string||
+|&emsp;&emsp;&emsp;&emsp;icon|发布者头像URL|string||
+|&emsp;&emsp;&emsp;&emsp;title|日记标题|string||
+|&emsp;&emsp;&emsp;&emsp;images|日记图片列表（逗号分隔的图片URL）|string||
+|&emsp;&emsp;&emsp;&emsp;content|日记正文内容|string||
+|&emsp;&emsp;&emsp;&emsp;liked|点赞数量|integer(int32)||
+|&emsp;&emsp;&emsp;&emsp;comments|评论数量|integer(int32)||
+|&emsp;&emsp;&emsp;&emsp;isLike|当前登录用户是否已点赞（true: 已点赞, false: 未点赞）|boolean||
+|&emsp;&emsp;&emsp;&emsp;createTime|发布时间|string(date-time)||
+|&emsp;&emsp;minTime|本页最小时间戳（作为下一次查询的 lastId）|integer(int64)||
+|&emsp;&emsp;offset|偏移量（与 minTime 相同的数量，作为下一次查询的 offset）|integer(int32)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {
+		"list": [
+			{
+				"id": 1,
+				"shopId": 1,
+				"userId": 1,
+				"name": "RateHub_user",
+				"icon": "http://localhost:9000/ratehub/avatar/default.png",
+				"title": "打卡西湖边这家绝美咖啡馆！",
+				"images": "http://localhost:9000/ratehub/blog/1.jpg,http://localhost:9000/ratehub/blog/2.jpg",
+				"content": "环境非常棒，服务态度好，推荐招牌冰美式和巴斯克蛋糕。",
+				"liked": 128,
+				"comments": 36,
+				"isLike": false,
+				"createTime": ""
+			}
+		],
+		"minTime": 1724500000000,
+		"offset": 1
+	}
+}
+```
+
+
+## 查询日记点赞用户列表
+
+
+**接口地址**:`/blog/likes/{id}`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>获取点赞时间最早的前5名点赞用户</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|id|日记ID|path|true|integer(int32)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultListUserVO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|array|UserVO|
+|&emsp;&emsp;id|用户ID|integer(int64)||
+|&emsp;&emsp;nickName|用户昵称|string||
+|&emsp;&emsp;icon|用户头像URL|string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": [
+		{
+			"id": 1,
+			"nickName": "RateHub_user",
+			"icon": "http://localhost:9000/ratehub/avatar/default.png"
+		}
+	]
+}
+```
+
+
+## 查询热门日记列表
+
+
+**接口地址**:`/blog/hot`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>分页查询热门探店日记</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|current|页码|query|true|integer(int32)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultListBlogVO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|array|BlogVO|
+|&emsp;&emsp;id|日记ID|integer(int64)||
+|&emsp;&emsp;shopId|商户ID|integer(int64)||
+|&emsp;&emsp;userId|发布者用户ID|integer(int64)||
+|&emsp;&emsp;name|发布者昵称|string||
+|&emsp;&emsp;icon|发布者头像URL|string||
+|&emsp;&emsp;title|日记标题|string||
+|&emsp;&emsp;images|日记图片列表（逗号分隔的图片URL）|string||
+|&emsp;&emsp;content|日记正文内容|string||
+|&emsp;&emsp;liked|点赞数量|integer(int32)||
+|&emsp;&emsp;comments|评论数量|integer(int32)||
+|&emsp;&emsp;isLike|当前登录用户是否已点赞（true: 已点赞, false: 未点赞）|boolean||
+|&emsp;&emsp;createTime|发布时间|string(date-time)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": [
+		{
+			"id": 1,
+			"shopId": 1,
+			"userId": 1,
+			"name": "RateHub_user",
+			"icon": "http://localhost:9000/ratehub/avatar/default.png",
+			"title": "打卡西湖边这家绝美咖啡馆！",
+			"images": "http://localhost:9000/ratehub/blog/1.jpg,http://localhost:9000/ratehub/blog/2.jpg",
+			"content": "环境非常棒，服务态度好，推荐招牌冰美式和巴斯克蛋糕。",
+			"liked": 128,
+			"comments": 36,
+			"isLike": false,
+			"createTime": ""
+		}
+	]
+}
+```
+
+
+# 优惠券订单管理
+
+
+## 秒杀下单优惠券
+
+
+**接口地址**:`/voucher-order/seckill/{id}`
+
+
+**请求方式**:`POST`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>基于 Redis Lua 脚本预减库存与一人一单校验，RabbitMQ 异步创建订单</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|id|秒杀优惠券ID|path|true|integer(int64)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultLong|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|integer(int64)|integer(int64)|
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": 0
+}
+```
+
+
+## 购买普通优惠券
+
+
+**接口地址**:`/voucher-order/normal/{id}`
+
+
+**请求方式**:`POST`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>购买指定普通代金券并生成订单</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|id|优惠券ID|path|true|integer(int64)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultLong|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|integer(int64)|integer(int64)|
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": 0
+}
+```
+
+
+## 查询我的优惠券订单列表
+
+
+**接口地址**:`/voucher-order/my`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>获取当前登录用户购买的所有优惠券订单</p>
+
+
+
+**请求参数**:
+
+
+暂无
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultListVoucherOrderVO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|array|VoucherOrderVO|
+|&emsp;&emsp;id|订单ID|integer(int64)||
+|&emsp;&emsp;shopId|商户ID|integer(int64)||
+|&emsp;&emsp;voucherId|优惠券ID|integer(int64)||
+|&emsp;&emsp;title|优惠券标题|string||
+|&emsp;&emsp;payValue|支付金额（分）|integer(int64)||
+|&emsp;&emsp;actualValue|抵扣金额（分）|integer(int64)||
+|&emsp;&emsp;type|优惠券类型（0: 普通券, 1: 秒杀券）|integer(int32)||
+|&emsp;&emsp;status|订单状态（1: 未支付, 2: 已支付, 3: 已核销, 4: 已取消, 5: 退款中, 6: 已退款）|integer(int32)||
+|&emsp;&emsp;createTime|下单时间|string(date-time)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": [
+		{
+			"id": 10023456789,
+			"shopId": 1,
+			"voucherId": 1,
+			"title": "50元代金券",
+			"payValue": 4500,
+			"actualValue": 5000,
+			"type": 1,
+			"status": 2,
+			"createTime": ""
+		}
+	]
+}
+```
+
+
+# 优惠券管理
+
+
+## 查询商户的优惠券列表
+
+
+**接口地址**:`/voucher/list/{shopId}`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>根据商户ID查询该商户下的所有普通优惠券与秒杀优惠券</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|shopId|商户ID|path|true|integer(int64)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultListVoucherVO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|array|VoucherVO|
+|&emsp;&emsp;id|优惠券ID|integer(int64)||
+|&emsp;&emsp;shopId|商铺ID|integer(int64)||
+|&emsp;&emsp;title|代金券标题|string||
+|&emsp;&emsp;subTitle|副标题|string||
+|&emsp;&emsp;rules|使用规则|string||
+|&emsp;&emsp;payValue|支付金额（分）|integer(int64)||
+|&emsp;&emsp;actualValue|抵扣金额（分）|integer(int64)||
+|&emsp;&emsp;type|优惠券类型（0: 普通券, 1: 秒杀券）|integer(int32)||
+|&emsp;&emsp;stock|库存|integer(int32)||
+|&emsp;&emsp;beginTime|生效时间（秒杀券适用）|string(date-time)||
+|&emsp;&emsp;endTime|失效时间（秒杀券适用）|string(date-time)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": [
+		{
+			"id": 1,
+			"shopId": 1,
+			"title": "50元代金券",
+			"subTitle": "全场通用，除烟酒饮料",
+			"rules": "周一至周日可用，单次最多叠加2张",
+			"payValue": 4500,
+			"actualValue": 5000,
+			"type": 1,
+			"stock": 100,
+			"beginTime": "",
+			"endTime": ""
+		}
+	]
+}
+```
+
+
+# UV 统计管理
+
+
+## 查询平台 UV 统计数据
+
+
+**接口地址**:`/uv/stats`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>获取今日(Daily)、近7天(Weekly)、近30天(Monthly)去重后的独立访客数（公开接口，无需登录）</p>
+
+
+
+**请求参数**:
+
+
+暂无
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultUvStatsVO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data||UvStatsVO|UvStatsVO|
+|&emsp;&emsp;daily|今日独立访客数 (Daily UV)|integer(int64)||
+|&emsp;&emsp;weekly|近 7 天累计独立访客数（多日 HLL 合并去重后的基数）|integer(int64)||
+|&emsp;&emsp;monthly|近 30 天累计独立访客数（多日 HLL 合并去重后的基数）|integer(int64)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {
+		"daily": 1250,
+		"weekly": 6820,
+		"monthly": 24500
+	}
+}
+```
+
+
+# 日记评论管理
+
+
+## 查询日记评论列表
+
+
+**接口地址**:`/blog-comments`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>根据日记ID查询该日记下的所有评论</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|blogId|日记ID|query|true|integer(int64)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultListBlogCommentVO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|array|BlogCommentVO|
+|&emsp;&emsp;id|评论ID|integer(int64)||
+|&emsp;&emsp;userId|评论者用户ID|integer(int64)||
+|&emsp;&emsp;blogId|所属日记ID|integer(int64)||
+|&emsp;&emsp;parentId|父评论ID（0 表示顶级评论）|integer(int64)||
+|&emsp;&emsp;content|评论内容|string||
+|&emsp;&emsp;createTime|评论时间|string(date-time)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": [
+		{
+			"id": 1,
+			"userId": 1,
+			"blogId": 1,
+			"parentId": 0,
+			"content": "这家店真的很好吃！",
+			"createTime": ""
+		}
+	]
+}
+```
+
+
+## 发表日记评论
+
+
+**接口地址**:`/blog-comments`
+
+
+**请求方式**:`POST`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded,application/json`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>对指定探店日记发表评论或回复其他评论</p>
+
+
+
+**请求示例**:
+
+
+```javascript
+{
+  "blogId": 1,
+  "content": "看起来很不错，下次也去试试！"
+}
+```
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|blogCommentQO|发表日记评论请求参数|body|true|BlogCommentQO|BlogCommentQO|
+|&emsp;&emsp;blogId|日记ID||true|integer(int64)||
+|&emsp;&emsp;content|评论内容||true|string||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultVoid|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|object||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {}
+}
+```
+
+
+# 商户类型管理
+
+
+## 查询商户分类列表
+
+
+**接口地址**:`/shop-type/list`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>查询所有商户类型分类列表（优先从 Redis 缓存获取）</p>
+
+
+
+**请求参数**:
+
+
+暂无
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultListShopType|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|array|ShopType|
+|&emsp;&emsp;id|类型ID|integer(int64)||
+|&emsp;&emsp;name|类型名称|string||
+|&emsp;&emsp;icon|类型图标URL|string||
+|&emsp;&emsp;sort|排序序号|integer(int32)||
+|&emsp;&emsp;createTime|创建时间|string(date-time)||
+|&emsp;&emsp;updateTime|更新时间|string(date-time)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": [
+		{
+			"id": 1,
+			"name": "美食",
+			"icon": "/icons/food.png",
+			"sort": 1,
+			"createTime": "",
+			"updateTime": ""
+		}
+	]
+}
+```
+
+
+# 商户管理
+
+
+## 查询商户详情（含缓存优化）
+
+
+**接口地址**:`/shop/{id}`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>根据商户ID查询商户详情，优先从 Redis 缓存获取并防击穿/穿透</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|id|商户ID|path|true|integer(int64)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultShop|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data||Shop|Shop|
+|&emsp;&emsp;id|商户ID|integer(int64)||
+|&emsp;&emsp;name|商户名称|string||
+|&emsp;&emsp;typeId|商户类型ID|integer(int64)||
+|&emsp;&emsp;images|商户图片|string||
+|&emsp;&emsp;area|所属商圈/区域|string||
+|&emsp;&emsp;address|详细地址|string||
+|&emsp;&emsp;x|经度|string||
+|&emsp;&emsp;y|纬度|string||
+|&emsp;&emsp;avgPrice|人均消费（分）|integer(int64)||
+|&emsp;&emsp;sold|销量/已售数量|integer(int32)||
+|&emsp;&emsp;comments|评价数量|integer(int32)||
+|&emsp;&emsp;score|评分（得分乘以10）|integer(int32)||
+|&emsp;&emsp;openHours|营业时间|string||
+|&emsp;&emsp;createTime|创建时间|string(date-time)||
+|&emsp;&emsp;updateTime|更新时间|string(date-time)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {
+		"id": 1,
+		"name": "星巴克咖啡 (西湖店)",
+		"typeId": 1,
+		"images": "http://localhost:9000/ratehub/shop/1.jpg",
+		"area": "西湖风景名胜区",
+		"address": "西湖区南山路100号",
+		"x": "120.149192",
+		"y": "30.316078",
+		"avgPrice": 4500,
+		"sold": 1024,
+		"comments": 580,
+		"score": 45,
+		"openHours": "10:00-22:00",
+		"createTime": "",
+		"updateTime": ""
+	}
+}
+```
+
+
+## 按类型与地理位置分页查询商户
+
+
+**接口地址**:`/shop/of/type`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>支持按类型分类、经纬度距离（Redis GEO）、评价/评分/销量排序查询商户列表</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|queryQO|商户列表查询参数（支持类型与地理位置搜索）|query|true|ShopQueryQO|ShopQueryQO|
+|&emsp;&emsp;typeId|商户类型ID||false|integer(int32)||
+|&emsp;&emsp;current|页码（默认第1页）||false|integer(int32)||
+|&emsp;&emsp;sortBy|排序字段（如 comments、score、sold）||false|string||
+|&emsp;&emsp;distance|搜索范围最大距离（米）||false|integer(int32)||
+|&emsp;&emsp;x|经度（默认杭州市拱墅区经度）||false|number(double)||
+|&emsp;&emsp;y|纬度（默认杭州市拱墅区纬度）||false|number(double)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultListShopVO|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|array|ShopVO|
+|&emsp;&emsp;id|商户ID|integer(int64)||
+|&emsp;&emsp;name|商户名称|string||
+|&emsp;&emsp;typeId|商户类型ID|integer(int64)||
+|&emsp;&emsp;images|商户图片（多张逗号分隔）|string||
+|&emsp;&emsp;area|所属商圈/区域|string||
+|&emsp;&emsp;address|详细地址|string||
+|&emsp;&emsp;x|经度|string||
+|&emsp;&emsp;y|纬度|string||
+|&emsp;&emsp;avgPrice|人均消费（分）|integer(int64)||
+|&emsp;&emsp;sold|销量/已售数量|integer(int32)||
+|&emsp;&emsp;comments|评价数量|integer(int32)||
+|&emsp;&emsp;score|评分（得分乘以10，如45代表4.5分）|integer(int32)||
+|&emsp;&emsp;openHours|营业时间|string||
+|&emsp;&emsp;hasVoucher|是否存在可用优惠券|boolean||
+|&emsp;&emsp;distance|与当前定位的距离（米）|number(double)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": [
+		{
+			"id": 1,
+			"name": "星巴克咖啡 (西湖店)",
+			"typeId": 1,
+			"images": "http://localhost:9000/ratehub/shop/1.jpg",
+			"area": "西湖风景名胜区",
+			"address": "西湖区南山路100号",
+			"x": "120.149192",
+			"y": "30.316078",
+			"avgPrice": 4500,
+			"sold": 1024,
+			"comments": 580,
+			"score": 45,
+			"openHours": "10:00-22:00",
+			"hasVoucher": true,
+			"distance": 350.5
+		}
+	]
+}
+```
+
+
+## 按名称模糊搜索商户
+
+
+**接口地址**:`/shop/of/name`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>根据商户名称关键字进行分页模糊匹配查询</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|name|商户名称关键字|query|true|string||
+|current|页码|query|false|integer(int32)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultListShop|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data|响应业务数据|array|Shop|
+|&emsp;&emsp;id|商户ID|integer(int64)||
+|&emsp;&emsp;name|商户名称|string||
+|&emsp;&emsp;typeId|商户类型ID|integer(int64)||
+|&emsp;&emsp;images|商户图片|string||
+|&emsp;&emsp;area|所属商圈/区域|string||
+|&emsp;&emsp;address|详细地址|string||
+|&emsp;&emsp;x|经度|string||
+|&emsp;&emsp;y|纬度|string||
+|&emsp;&emsp;avgPrice|人均消费（分）|integer(int64)||
+|&emsp;&emsp;sold|销量/已售数量|integer(int32)||
+|&emsp;&emsp;comments|评价数量|integer(int32)||
+|&emsp;&emsp;score|评分（得分乘以10）|integer(int32)||
+|&emsp;&emsp;openHours|营业时间|string||
+|&emsp;&emsp;createTime|创建时间|string(date-time)||
+|&emsp;&emsp;updateTime|更新时间|string(date-time)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": [
+		{
+			"id": 1,
+			"name": "星巴克咖啡 (西湖店)",
+			"typeId": 1,
+			"images": "http://localhost:9000/ratehub/shop/1.jpg",
+			"area": "西湖风景名胜区",
+			"address": "西湖区南山路100号",
+			"x": "120.149192",
+			"y": "30.316078",
+			"avgPrice": 4500,
+			"sold": 1024,
+			"comments": 580,
+			"score": 45,
+			"openHours": "10:00-22:00",
+			"createTime": "",
+			"updateTime": ""
+		}
+	]
+}
+```
+
+
+## 直接查询数据库商户（无缓存对比）
+
+
+**接口地址**:`/shop/no-cache/{id}`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:<p>绕过 Redis 直接查询数据库，用于性能基准对比</p>
+
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|id|商户ID|path|true|integer(int64)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|ResultShop|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code|响应状态码，200 为成功，其余为具体错误码|integer(int32)|integer(int32)|
+|message|响应提示信息|string||
+|data||Shop|Shop|
+|&emsp;&emsp;id|商户ID|integer(int64)||
+|&emsp;&emsp;name|商户名称|string||
+|&emsp;&emsp;typeId|商户类型ID|integer(int64)||
+|&emsp;&emsp;images|商户图片|string||
+|&emsp;&emsp;area|所属商圈/区域|string||
+|&emsp;&emsp;address|详细地址|string||
+|&emsp;&emsp;x|经度|string||
+|&emsp;&emsp;y|纬度|string||
+|&emsp;&emsp;avgPrice|人均消费（分）|integer(int64)||
+|&emsp;&emsp;sold|销量/已售数量|integer(int32)||
+|&emsp;&emsp;comments|评价数量|integer(int32)||
+|&emsp;&emsp;score|评分（得分乘以10）|integer(int32)||
+|&emsp;&emsp;openHours|营业时间|string||
+|&emsp;&emsp;createTime|创建时间|string(date-time)||
+|&emsp;&emsp;updateTime|更新时间|string(date-time)||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 200,
+	"message": "操作成功",
+	"data": {
+		"id": 1,
+		"name": "星巴克咖啡 (西湖店)",
+		"typeId": 1,
+		"images": "http://localhost:9000/ratehub/shop/1.jpg",
+		"area": "西湖风景名胜区",
+		"address": "西湖区南山路100号",
+		"x": "120.149192",
+		"y": "30.316078",
+		"avgPrice": 4500,
+		"sold": 1024,
+		"comments": 580,
+		"score": 45,
+		"openHours": "10:00-22:00",
+		"createTime": "",
+		"updateTime": ""
+	}
+}
+```

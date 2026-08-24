@@ -11,6 +11,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @Slf4j
 @RestControllerAdvice
@@ -51,6 +52,16 @@ public class GlobalExceptionHandler {
         log.warn("单个参数校验异常拦截 [URI: {}] - 异常原因: {}", request.getRequestURI(), errorMsg.toString());
         // 返回 PARAM_ERROR (400) 状态码和拼接好的错误信息
         return Result.error(ResultCode.PARAM_ERROR.getCode(), errorMsg.toString());
+    }
+
+    /**
+     * 处理静态资源未找到异常 (如浏览器自动请求 /favicon.ico)
+     * 属于正常 404 场景，降级为 DEBUG 日志，避免控制台刷屏 ERROR
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public Result<Void> handleNoResourceFoundException(NoResourceFoundException e, HttpServletRequest request) {
+        log.debug("静态资源未找到 [URI: {}]", request.getRequestURI());
+        return Result.error(404, "请求的静态资源不存在");
     }
 
     @ExceptionHandler(Exception.class)

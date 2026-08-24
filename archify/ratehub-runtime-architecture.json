@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "RateHub 点评社交平台 · 运行时架构",
+    "quality_profile": "showcase",
+    "views": [
+      { "id": "main-call-path", "label": "主调用链路", "focus": ["client", "authz", "api", "svc", "mysql"], "note": "从公网请求到数据库落库的完整主链路。" },
+      { "id": "cache-and-seckill", "label": "缓存与秒杀", "focus": ["svc", "cache", "lock", "redis"], "note": "缓存三防与秒杀一人一单的并发保障。" },
+      { "id": "external-deps", "label": "外部依赖", "focus": ["mysql", "minio", "sms"], "note": "MySQL / MinIO / 阿里云短信及信任边界。" }
+    ]
+  },
+  "layout": {
+    "mode": "grid",
+    "origin": [60, 110],
+    "cols": 10,
+    "gapX": 96,
+    "gapY": 36,
+    "cellW": 150,
+    "cellH": 56
+  },
+  "components": [
+    { "id": "client", "type": "frontend", "label": "前端客户端", "sublabel": "Web / H5 / 手机真机", "tag": "cpolar 公网域名", "row": 1, "col": 0 },
+    { "id": "redis", "type": "database", "label": "Redis 7", "sublabel": "缓存与数据结构", "tag": ":6379", "row": 0, "col": 5 },
+    { "id": "authz", "type": "security", "label": "认证拦截器链", "sublabel": "双拦截器 + UserHolder", "tag": "滑动续期 60min", "row": 1, "col": 1 },
+    { "id": "api", "type": "backend", "label": "REST API 层", "sublabel": "Spring Boot 3 @RestController", "tag": "10 个 Controller", "row": 1, "col": 2 },
+    { "id": "svc", "type": "backend", "label": "业务服务层", "sublabel": "11 个 Service · 核心业务", "tag": "秒杀 / Feed / 签到", "row": 1, "col": 3 },
+    { "id": "mysql", "type": "database", "label": "MySQL 8", "sublabel": "MyBatis-Plus 持久化", "tag": ":3306 / ratehub", "row": 1, "col": 5 },
+    { "id": "cache", "type": "backend", "label": "CacheClient", "sublabel": "缓存组件 · 防穿透/防击穿", "tag": "空值缓存 · 逻辑过期", "row": 0, "col": 2 },
+    { "id": "lock", "type": "backend", "label": "Redisson 锁", "sublabel": "分布式锁 · 秒杀一人一单", "tag": "WatchDog 续期", "row": 2, "col": 3 },
+    { "id": "minio", "type": "cloud", "label": "MinIO 对象存储", "sublabel": "图片 / 文件", "tag": "AK/SK 凭据", "row": 2, "col": 5 },
+    { "id": "sms", "type": "cloud", "label": "阿里云短信", "sublabel": "验证码发送 / 核验", "tag": "AK/SK 凭据", "row": 3, "col": 5 }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "公网 Internet · cpolar 内网穿透", "wraps": ["client"] },
+    { "kind": "security-group", "label": "应用进程 Spring Boot · 进程内信任边界", "wraps": ["authz", "api", "svc", "cache", "lock"] },
+    { "kind": "region", "label": "基础设施 · 内网", "wraps": ["redis", "mysql"] },
+    { "kind": "region", "label": "外部云服务 · 凭据访问", "wraps": ["minio", "sms"] }
+  ],
+  "connections": [
+    { "id": "c-client-authz", "from": "client", "to": "authz", "label": "HTTPS / JSON", "variant": "emphasis" },
+    { "id": "c-authz-api", "from": "authz", "to": "api", "label": "校验通过 · 放行", "variant": "security", "labelAt": [456, 276] },
+    { "id": "c-authz-redis", "from": "authz", "to": "redis", "label": "token 读写 / 续期 · UV(HLL)", "fromSide": "top", "toSide": "top" },
+    { "id": "c-api-svc", "from": "api", "to": "svc", "label": "业务方法调用", "labelAt": [670, 276] },
+    { "id": "c-svc-cache", "from": "svc", "to": "cache", "label": "缓存读写（防穿透/击穿）", "fromSide": "top" },
+    { "id": "c-cache-redis", "from": "cache", "to": "redis", "label": "GET/SET · SETNX 互斥锁", "fromSide": "right", "toSide": "left", "labelAt": [880, 100] },
+    { "id": "c-svc-lock", "from": "svc", "to": "lock", "label": "加锁 / 解锁", "fromSide": "bottom", "toSide": "top", "labelAt": [680, 276] },
+    { "id": "c-svc-redis", "from": "svc", "to": "redis", "label": "GEO / ZSet / BitMap / HLL", "fromSide": "top", "toSide": "left" },
+    { "id": "c-svc-mysql", "from": "svc", "to": "mysql", "label": "SQL · 原子扣库存", "variant": "emphasis" },
+    { "id": "c-svc-minio", "from": "svc", "to": "minio", "label": "上传 / 删除对象", "fromSide": "bottom", "toSide": "left" },
+    { "id": "c-svc-sms", "from": "svc", "to": "sms", "label": "发送 / 核验验证码", "fromSide": "bottom", "toSide": "left" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "入口与认证 · 信任边界①", "items": [
+      "客户端：Web / H5 / 手机真机，经 cpolar 公网域名接入",
+      "REST 层：Shop / User / Voucher / Seckill / Blog / Follow / Uv / Upload 等 10 个 Controller",
+      "双拦截器：RefreshToken 全量拦截滑动续期(60min)；LoginInterceptor 敏感路径 401"
+    ] },
+    { "dot": "emerald", "title": "业务服务层 · 11 个 Service", "items": [
+      "User：短信/密码登录、BitMap 签到；Shop：详情缓存 + GEO 附近搜索",
+      "秒杀：时间窗校验 → Redisson 锁一人一单 → 原子 SQL 扣库存 → 落订单",
+      "Blog：Feed 流(ZSet 滚动分页)、点赞 Top5；Follow：共同关注 Set 交集；Uv：HyperLogLog"
+    ] },
+    { "dot": "amber", "title": "Redis 能力矩阵", "items": [
+      "缓存三防：空值缓存防穿透；互斥锁 + 逻辑过期异步重建防击穿",
+      "登录态双 key 滑动续期；GEO 附近店铺；ZSet 点赞榜；BitMap 签到",
+      "HyperLogLog UV；unlock.lua 原子解锁；WatchDog 每 10s 自动续期"
+    ] },
+    { "dot": "rose", "title": "外部依赖与信任边界", "items": [
+      "MySQL 8：MyBatis-Plus 分页/逻辑删除，秒杀库存原子扣减",
+      "MinIO / 阿里云短信：AK/SK 凭据，验证码 5 分钟有效",
+      "信任边界：公网→拦截器(token) / 应用→Redis·MySQL(内网) / 应用→云服务(凭据)",
+      "运维：JMeter 压测 QPS、SkyWalking 定位瓶颈、cpolar 公网联调"
+    ] }
+  ]
+}

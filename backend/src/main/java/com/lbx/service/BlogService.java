@@ -12,7 +12,7 @@ import java.util.List;
 
 public interface BlogService extends IService<Blog> {
 
-    List<Blog> hot(Integer current);
+    List<BlogVO> hot(Integer current);
 
     void like(Integer id);
 

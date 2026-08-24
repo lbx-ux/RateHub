@@ -1,12 +1,19 @@
 package com.lbx.common.result;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 @Data
+@Schema(description = "全局统一响应结果包装")
 public class Result<T> {
 
+    @Schema(description = "响应状态码，200 为成功，其余为具体错误码", example = "200")
     private Integer code;
+
+    @Schema(description = "响应提示信息", example = "操作成功")
     private String message;
+
+    @Schema(description = "响应业务数据")
     private T data;
 
     // 私有化构造方法，强制用户使用提供的静态方法
