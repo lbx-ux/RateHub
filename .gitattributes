@@ -1,9 +1,21 @@
-# Exclude generated architecture documents from language stats
+# Exclude documentation and architecture visuals from language stats
 archify/** linguist-documentation
-archify/*.html linguist-documentation
+archify/* linguist-documentation
+archify/** linguist-vendored
+archify/* linguist-vendored
 
-# Exclude frontend directory from primary repo language stats (focus on Java Backend)
-frontend/** linguist-detectable=false
+# Exclude frontend completely from language stats
+frontend/** linguist-vendored
+frontend/* linguist-vendored
+frontend/** -linguist-detectable
+frontend/* -linguist-detectable
 
-# Exclude standalone HTML / JS / CSS if any
-*.html linguist-detectable=false
+# Exclude html/vue/js/css extensions from stats
+*.html linguist-vendored
+*.html -linguist-detectable
+*.vue linguist-vendored
+*.vue -linguist-detectable
+*.js linguist-vendored
+*.js -linguist-detectable
+*.css linguist-vendored
+*.css -linguist-detectable
